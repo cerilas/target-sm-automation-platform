@@ -1,36 +1,36 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# GAÜN TARGET TTO · Sosyal Medya Otomasyon ve Kolaylaştırıcı Platformu
 
-## Getting Started
+Gaziantep Üniversitesi **TARGET Teknoloji Transfer Ofisi** kurumsal sosyal medya süreçlerini (LinkedIn, Instagram ve X) tek bir yalın çalışma alanında kolaylaştıran, **Gemini 4** destekli içerik üretim ve yönetici onay/yayınlama platformu.
 
-First, run the development server:
+## Özellikler
+
+- **Yönlendirici Paylaşım Türleri & Sorular**: *Kurum Ziyareti*, *Ortaklık Anlaşması*, *Proje & Çağrı Duyurusu*, *Başarı & Ödül*, *Bilgilendirme & Etkinlik* (ve arayüzden sınırsız yeni tür/soru ekleyebilme).
+- **Çok Modlu Gemini 4 İçerik Üretimi**: Yetkilinin kaba notlarını ve yüklenen fotoğrafları birlikte analiz ederek **LinkedIn** (kurumsal/detaylı), **Instagram** (görsel odaklı/akıcı) ve **X** (280 karakter sınırına uyumlu) için 3 ayrı metin ve otomatik hashtag seti üretir.
+- **Konum Seçimi**: Gaziantep ekosistemine özel hızlı konumlar (*GAÜN TARGET TTO*, *Gaziantep Teknopark*, *GSO*, *GTO*, *OSB*) ve OpenStreetMap tabanlı canlı mekan araması.
+- **Yönetici Onay & Revize Akışı**: Tek ortak çalışma alanında `Taslak` → `Onay Bekliyor` → `Revize İstendi` (veya Gemini ile tek tıkla revize) → `Onaylandı` → `Paylaşıldı` süreci.
+- **Meta / LinkedIn API Başvurusu Gerektirmeyen Ücretsiz Köprü**: **Make.com (Ücretsiz Plan)** veya **n8n** üzerinden hazır indirilebilir `.json` iş akışı şablonuyla yayınlama.
+- **PostgreSQL + Drizzle ORM**: `.env` dosyasına `DATABASE_URL` girildiğinde doğrudan harici PostgreSQL sunucusuna bağlanır; henüz girilmemişse yerleşik PostgreSQL (PGlite) ile anında çalışır. İleride eklenecek zamanlayıcı için `scheduled_at` veritabanı altyapısı hazırdır.
+
+## Kurulum ve Çalıştırma
+
+1. `.env` dosyasını açıp PostgreSQL bağlantınızı ve (isterseniz arayüzden de girebileceğiniz) Google AI Studio API anahtarınızı ekleyin:
+
+```env
+DATABASE_URL="postgresql://kullanici:sifre@sunucu:5432/target_tto"
+GEMINI_API_KEY="AIzaSy..."
+NEXT_PUBLIC_APP_URL="http://localhost:3000"
+```
+
+2. Harici PostgreSQL şemasını senkronize etmek isterseniz (uygulama ilk açılışta tabloları ve varsayılan TARGET TTO şablonlarını otomatik de oluşturur):
+
+```bash
+npm run db:push
+```
+
+3. Geliştirme sunucusunu başlatın:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Tarayıcınızda `http://localhost:3000` adresini açın.

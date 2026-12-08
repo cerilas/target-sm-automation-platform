@@ -1,0 +1,81 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import crypto from "node:crypto";
+import type { UploadedPhoto } from "@/lib/types";
+
+const ALLOWED_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
+const EXT_BY_MIME: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+};
+
+const MAX_FILE_BYTES = 15 * 1024 * 1024;
+
+export async function POST(request: Request) {
+  try {
+    const formData = await request.formData();
+    const files = formData.getAll("files");
+
+    if (files.length === 0) {
+      return Response.json(
+        { error: "Yüklenecek fotoğraf bulunamadı." },
+        { status: 400 }
+      );
+    }
+
+    const uploadsDir = path.join(process.cwd(), "uploads");
+    await fs.mkdir(uploadsDir, { recursive: true });
+
+    const uploaded: UploadedPhoto[] = [];
+
+    for (const entry of files) {
+      if (!(entry instanceof File)) continue;
+
+      if (!ALLOWED_TYPES.has(entry.type)) {
+        return Response.json(
+          {
+            error: `Desteklenmeyen dosya türü (${entry.name}). Lütfen JPG, PNG veya WebP yükleyin.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (entry.size > MAX_FILE_BYTES) {
+        return Response.json(
+          { error: `${entry.name} 15 MB sınırını aşıyor.` },
+          { status: 400 }
+        );
+      }
+
+      const id = crypto.randomUUID();
+      const ext = EXT_BY_MIME[entry.type] || ".jpg";
+      const filename = `${id}${ext}`;
+      const buffer = Buffer.from(await entry.arrayBuffer());
+
+      await fs.writeFile(path.join(uploadsDir, filename), buffer);
+
+      uploaded.push({
+        id,
+        filename,
+        originalName: entry.name,
+        mimeType: entry.type,
+        size: entry.size,
+        url: `/api/uploads/${filename}`,
+      });
+    }
+
+    return Response.json({ photos: uploaded });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Fotoğraf yüklenirken hata oluştu.";
+    return Response.json({ error: message }, { status: 500 });
+  }
+}
