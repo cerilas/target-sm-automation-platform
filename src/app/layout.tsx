@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GAÜN TARGET TTO · Sosyal Medya Otomasyon Platformu",
+  title: "GAÜN TARGET TTO · Kurumsal Sosyal Medya Platformu",
   description:
-    "Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi kurumsal sosyal medya paylaşım kolaylaştırıcı, onay ve Buffer otomasyon platformu.",
+    "Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi kurumsal sosyal medya paylaşım ve onay platformu.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

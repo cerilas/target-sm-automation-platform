@@ -119,7 +119,7 @@ export async function generateWithGemini(
   const { apiKey } = await getEffectiveGeminiKey();
   if (!apiKey) {
     const err = new Error(
-      "Google AI Studio Gemini API anahtarı henüz girilmemiş. Bağlantılar & Ayarlar ekranından API anahtarınızı kaydedebilirsiniz."
+      "Metin üretim API anahtarı henüz girilmemiş. Bağlantılar & Ayarlar ekranından anahtarınızı kaydedebilirsiniz."
     );
     (err as Error & { code?: string }).code = "GEMINI_KEY_MISSING";
     throw err;

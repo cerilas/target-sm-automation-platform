@@ -14,7 +14,7 @@ export async function POST(request: Request) {
 
       if (!effective) {
         return Response.json(
-          { error: "Test edilecek Gemini API anahtarı bulunamadı." },
+          { error: "Test edilecek API anahtarı bulunamadı." },
           { status: 400 }
         );
       }
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
 
       return Response.json({
         ok: true,
-        message: `Gemini (${model}) yanıt verdi: ${interaction.output_text?.trim() || "Aktif"}`,
+        message: `Dil modeli bağlantısı doğrulandı (${interaction.output_text?.trim() || "Aktif"}).`,
       });
     }
 
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
       if (!state.configured) {
         return Response.json(
-          { error: "Test edilecek Buffer API anahtarı bulunamadı." },
+          { error: "Test edilecek bağlantı anahtarı bulunamadı." },
           { status: 400 }
         );
       }
@@ -58,12 +58,12 @@ export async function POST(request: Request) {
                 (c) => `${c.displayName} (${getServiceMeta(c.service).label})`
               )
               .join(", ")
-          : "Henüz bağlı kanal yok";
+          : "Henüz bağlı hesap yok";
 
       return Response.json({
         ok: true,
         channels: state.channels,
-        message: `Buffer bağlantısı başarılı (${state.channels.length} kanal aktif: ${summary}).`,
+        message: `Bağlantı doğrulandı (${state.channels.length} hesap aktif: ${summary}).`,
       });
     }
 

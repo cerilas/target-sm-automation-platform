@@ -406,10 +406,10 @@ export async function publishPostViaBuffer(params: {
           externalUrl: outcome.post.externalLink || channel.externalLink || undefined,
           message:
             (shareMode === "saveToDraft"
-              ? "Buffer taslaklarına başarıyla eklendi."
+              ? "Taslaklara başarıyla eklendi."
               : shareMode === "addToQueue"
-                ? "Buffer yayın kuyruğuna eklendi."
-                : "Buffer üzerinden doğrudan yayınlandı.") + localPhotoNote,
+                ? "Yayın kuyruğuna eklendi."
+                : "Başarıyla yayınlandı.") + localPhotoNote,
         };
       } else {
         results[channel.id] = {

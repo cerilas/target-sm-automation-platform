@@ -44,19 +44,19 @@ const FILTER_OPTIONS: Array<{ id: "all" | PostStatus; label: string }> = [
 const PUBLISH_MODE_OPTIONS = [
   {
     value: "shareNow",
-    label: "Hemen Şimdi Yayınla",
-    description: "Buffer üzerinden bağlı hesaplarda anında paylaşılır",
+    label: "Hemen Paylaş",
+    description: "Bağlı hesaplarda anında yayınlanır",
     badge: "Canlı",
   },
   {
     value: "addToQueue",
-    label: "Buffer Yayın Kuyruğuna Ekle",
-    description: "Buffer takvimindeki sıradaki uygun saate eklenir",
+    label: "Yayın Kuyruğuna Ekle",
+    description: "Takvimdeki sıradaki uygun saate eklenir",
   },
   {
     value: "saveToDraft",
-    label: "Buffer Taslaklarına Gönder",
-    description: "Doğrudan yayınlamaz, Buffer paneline taslak olarak ekler",
+    label: "Taslak Olarak Gönder",
+    description: "Doğrudan yayınlanmaz, taslak olarak iletilir",
   },
 ];
 
@@ -261,7 +261,7 @@ export function PostsBoard() {
     if (!revisionNote.trim()) {
       setNotice({
         type: "error",
-        text: "Gemini'nin revize uygulayabilmesi için düzeltme talimatı yazın.",
+        text: "Revize uygulanabilmesi için lütfen düzeltme notunuzu yazın.",
       });
       return;
     }
@@ -308,12 +308,12 @@ export function PostsBoard() {
         type: "success",
         text: data.isDemo
           ? "Revize notunuza göre taslak metinler güncellendi. Kaydedebilir veya onaylayabilirsiniz."
-          : "Gemini revize talimatınızı tüm bağlı platform metinlerine uyguladı.",
+          : "Revize notunuz tüm platform metinlerine uygulandı.",
       });
     } catch (err) {
       setNotice({
         type: "error",
-        text: err instanceof Error ? err.message : "AI revize hatası.",
+        text: err instanceof Error ? err.message : "Revize hatası.",
       });
     } finally {
       setBusyAction(null);
@@ -348,7 +348,7 @@ export function PostsBoard() {
       setNotice({
         type: data.allSucceeded ? "success" : "error",
         text: data.allSucceeded
-          ? "Paylaşım Buffer üzerinden seçili sosyal medya hesaplarına başarıyla iletildi."
+          ? "Paylaşım seçili sosyal medya hesaplarına başarıyla iletildi."
           : "Bazı kanallara gönderim sırasında dikkat edilmesi gereken bir durum oluştu; aşağıdaki sonuçları inceleyin.",
       });
     } catch (err) {
@@ -435,7 +435,7 @@ export function PostsBoard() {
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
             Oluşturulan paylaşımları inceleyin, revize isteyin veya onaylayarak
-            bağlı Buffer hesaplarında yayınlayın.
+            bağlı hesaplarda yayınlayın.
           </p>
         </div>
 
@@ -737,7 +737,7 @@ export function PostsBoard() {
 
                   <fieldset>
                     <legend className="text-xs font-medium text-slate-700 mb-2">
-                      Yayınlanacak Buffer Kanalları
+                      Paylaşılacak Hesaplar
                     </legend>
                     <div className="flex flex-wrap gap-2">
                       {channels.map((ch) => {
@@ -807,7 +807,7 @@ export function PostsBoard() {
               {Object.keys(activePost.publishResults || {}).length > 0 && (
                 <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-2.5">
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Buffer Kanal Yayınlama Sonuçları
+                    Yayınlama Sonuçları
                   </h2>
                   <ul className="divide-y divide-slate-100">
                     {Object.entries(activePost.publishResults).map(
@@ -878,7 +878,7 @@ export function PostsBoard() {
                     htmlFor={`${baseId}-revision-note`}
                     className="block text-xs font-medium text-slate-700"
                   >
-                    Revize Notu / Gemini Düzenleme Talimatı
+                    Revize Notu
                   </label>
                   <textarea
                     id={`${baseId}-revision-note`}
@@ -900,7 +900,7 @@ export function PostsBoard() {
                         className="w-3.5 h-3.5"
                         aria-hidden="true"
                       />
-                      <span>Revize İste Olarak İşaretle</span>
+                      <span>Revize İste</span>
                     </button>
 
                     <button
@@ -917,7 +917,7 @@ export function PostsBoard() {
                       ) : (
                         <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
                       )}
-                      <span>Notu Metinlere Otomatik Uygula</span>
+                      <span>Metni Yeniden Oluştur</span>
                     </button>
                   </div>
                 </div>
@@ -973,15 +973,15 @@ export function PostsBoard() {
                           className="w-4 h-4 animate-spin"
                           aria-hidden="true"
                         />
-                        <span>Buffer&apos;a İletiliyor…</span>
+                        <span>Paylaşılıyor…</span>
                       </>
                     ) : (
                       <>
                         <Rocket className="w-4 h-4" aria-hidden="true" />
                         <span>
                           {activePost.status === "approved"
-                            ? "Buffer ile Paylaş"
-                            : "Onayla ve Buffer ile Paylaş"}
+                            ? "Paylaş"
+                            : "Onayla ve Paylaş"}
                         </span>
                       </>
                     )}
@@ -1004,13 +1004,13 @@ export function PostsBoard() {
           id={`${baseId}-pub-dialog-title`}
           className="text-base font-semibold text-slate-900"
         >
-          Buffer Üzerinden Yayınla
+          Paylaşımı Yayınla
         </h1>
         {activePost && (
           <div className="mt-3 space-y-3.5 text-xs text-slate-600">
             <p>
               <strong className="text-slate-900">{activePost.title}</strong>{" "}
-              başlıklı paylaşım seçili Buffer kanallarına iletilecek:
+              başlıklı paylaşım seçili hesaplara iletilecek:
             </p>
             <ul className="space-y-2 rounded-xl bg-slate-50 border border-slate-200/80 p-3">
               {activePost.targetPlatforms.map((targetId) => {

@@ -90,7 +90,7 @@ export async function POST(
     const message =
       error instanceof Error
         ? error.message
-        : "Buffer üzerinden yayınlanırken hata oluştu.";
+        : "Paylaşım yayınlanırken hata oluştu.";
     return Response.json({ error: message }, { status: 500 });
   }
 }

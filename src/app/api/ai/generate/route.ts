@@ -86,7 +86,7 @@ export async function POST(request: Request) {
     const message =
       error instanceof Error
         ? error.message
-        : "Gemini ile metin üretilirken bir hata oluştu.";
+        : "Metin üretilirken bir hata oluştu.";
 
     return Response.json(
       {

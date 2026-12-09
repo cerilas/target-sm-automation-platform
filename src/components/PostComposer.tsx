@@ -273,8 +273,8 @@ export function PostComposer() {
       setFeedback({
         type: "success",
         text: data.isDemo
-          ? "Bağlı tüm Buffer kanallarınız için örnek kurumsal taslaklar oluşturuldu. Sağ panelden düzenleyip onaya gönderebilirsiniz."
-          : `Gemini (${data.modelUsed}) bağlı Buffer kanallarınıza özel kurumsal metinleri ve etiketleri oluşturdu.`,
+          ? "Örnek paylaşım taslakları oluşturuldu. Sağ panelden düzenleyip onaya gönderebilirsiniz."
+          : "Kurumsal paylaşım metinleri ve etiketler oluşturuldu.",
       });
     } catch (err) {
       setFeedback({
@@ -395,8 +395,8 @@ export function PostComposer() {
             Yeni Kurumsal Paylaşım
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Fotoğrafları yükleyin, paylaşım türünü seçip kısa notlarınızı yazın;
-            Gemini bağlı tüm Buffer hesaplarınıza uygun metinleri hazırlasın.
+            Fotoğrafları yükleyin, paylaşım türünü seçip kısa notlarınızı girin
+            ve kurumsal metinleri oluşturun.
           </p>
         </div>
 
@@ -406,7 +406,7 @@ export function PostComposer() {
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 transition-colors self-start sm:self-auto"
           >
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Gemini API Anahtarı Ekle</span>
+            <span>API Anahtarı Tanımla</span>
           </Link>
         )}
       </div>
@@ -499,7 +499,7 @@ export function PostComposer() {
                     : "Fotoğraf seçin veya buraya sürükleyin"}
                 </span>
                 <span className="text-xs text-slate-400">
-                  JPG, PNG, WebP · Gemini görselleri analiz ederek metne yansıtır
+                  JPG, PNG, WebP · Çoklu fotoğraf seçebilirsiniz
                 </span>
               </label>
             </div>
@@ -640,10 +640,10 @@ export function PostComposer() {
             )}
           </div>
 
-          {/* 3. Location & Auto-Discovered Buffer Accounts */}
+          {/* 3. Location & Connected Accounts */}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
             <h2 className="text-sm font-semibold text-slate-900">
-              3. Konum ve Paylaşılacak Buffer Hesapları
+              3. Konum ve Paylaşılacak Hesaplar
             </h2>
 
             <LocationPicker
@@ -658,7 +658,7 @@ export function PostComposer() {
             <fieldset className="pt-3 border-t border-slate-100">
               <div className="flex items-center justify-between mb-2.5">
                 <legend className="text-xs font-medium text-slate-700">
-                  Hedef Sosyal Medya Hesapları (Buffer&apos;dan Otomatik)
+                  Paylaşılacak Sosyal Medya Hesapları
                 </legend>
                 <button
                   type="button"
@@ -678,7 +678,7 @@ export function PostComposer() {
 
               {channels.length === 0 ? (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-600 flex items-center justify-between gap-2">
-                  <span>Henüz bağlı Buffer kanalı bulunamadı.</span>
+                  <span>Henüz bağlı sosyal medya hesabı bulunamadı.</span>
                   <Link
                     href="/settings"
                     className="font-semibold text-[#14284B] hover:underline"
@@ -775,7 +775,7 @@ export function PostComposer() {
                 ) : (
                   <>
                     <Wand2 className="w-4 h-4" aria-hidden="true" />
-                    <span>Gemini ile Metin &amp; Hashtag Oluştur</span>
+                    <span>Metin Oluştur</span>
                   </>
                 )}
               </button>

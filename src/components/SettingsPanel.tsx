@@ -22,50 +22,50 @@ import {
   type BufferShareMode,
 } from "@/lib/types";
 
-interface GeminiModelOption {
+interface ModelOption {
   id: string;
   label: string;
 }
 
-const DEFAULT_GEMINI_MODELS: GeminiModelOption[] = [
+const DEFAULT_MODELS: ModelOption[] = [
   {
     id: "gemini-4-hydrogen",
-    label: "Gemini 4 Hydrogen (Önerilen · Hızlı & Çok Modlu)",
+    label: "Hydrogen 4 (Önerilen · Hızlı & Çok Modlu)",
   },
   {
     id: "gemini-4-argon",
-    label: "Gemini 4 Argon (Dengeli Üretim & Muhakeme)",
+    label: "Argon 4 (Dengeli Üretim & Muhakeme)",
   },
   {
     id: "gemini-4-neon",
-    label: "Gemini 4 Neon (Üst Düzey Kurumsal Dil)",
+    label: "Neon 4 (Üst Düzey Kurumsal Dil)",
   },
   {
     id: "gemini-4-carbon",
-    label: "Gemini 4 Carbon (En Güçlü Derin Muhakeme)",
+    label: "Carbon 4 (Derin Muhakeme)",
   },
   {
     id: "gemini-3.5-flash-lite",
-    label: "Gemini 3.5 Flash-Lite (Ultra Hızlı / Ekonomik)",
+    label: "Flash-Lite 3.5 (Hızlı / Ekonomik)",
   },
 ];
 
 const SHARE_MODE_OPTIONS = [
   {
     value: "shareNow",
-    label: "Hemen Şimdi Yayınla",
-    description: "Yönetici onayladığında bağlı hesaplarda anında paylaşılır",
+    label: "Hemen Paylaş",
+    description: "Yönetici onayladığında bağlı hesaplarda anında yayınlanır",
     badge: "Varsayılan",
   },
   {
     value: "addToQueue",
-    label: "Buffer Yayın Kuyruğuna Ekle",
-    description: "Buffer takviminizdeki sıradaki uygun saat dilimine eklenir",
+    label: "Yayın Kuyruğuna Ekle",
+    description: "Yayın takvimindeki sıradaki uygun saat dilimine eklenir",
   },
   {
     value: "saveToDraft",
-    label: "Buffer Taslaklarına Gönder",
-    description: "Doğrudan paylaşmaz, Buffer paneline taslak olarak düşer",
+    label: "Taslaklara Gönder",
+    description: "Doğrudan yayınlamaz, taslak olarak kaydeder",
   },
 ];
 
@@ -74,7 +74,7 @@ export function SettingsPanel() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  // Buffer State
+  // Social Accounts Service State
   const [bufferApiKey, setBufferApiKey] = useState("");
   const [showBufferKey, setShowBufferKey] = useState(false);
   const [maskedBufferKey, setMaskedBufferKey] = useState("");
@@ -88,15 +88,14 @@ export function SettingsPanel() {
     useState<BufferShareMode>("shareNow");
   const [refreshingChannels, setRefreshingChannels] = useState(false);
 
-  // Gemini State
+  // Content Generation Engine State
   const [geminiApiKey, setGeminiApiKey] = useState("");
   const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [maskedGeminiKey, setMaskedGeminiKey] = useState("");
   const [geminiSource, setGeminiSource] = useState<string>("none");
   const [geminiModel, setGeminiModel] = useState("gemini-4-hydrogen");
-  const [availableModels, setAvailableModels] = useState<GeminiModelOption[]>(
-    DEFAULT_GEMINI_MODELS
-  );
+  const [availableModels, setAvailableModels] =
+    useState<ModelOption[]>(DEFAULT_MODELS);
   const [modelsSource, setModelsSource] = useState<"live" | "fallback">(
     "fallback"
   );
@@ -163,7 +162,7 @@ export function SettingsPanel() {
     }
   };
 
-  const syncBufferChannels = useCallback(async (candidateKey?: string) => {
+  const syncChannels = useCallback(async (candidateKey?: string) => {
     setRefreshingChannels(true);
     setBufferError(null);
     try {
@@ -282,7 +281,7 @@ export function SettingsPanel() {
 
       setNotice({
         type: "success",
-        text: "Tüm bağlantı, kanal ve sistem ayarları kaydedildi.",
+        text: "Ayarlar kaydedildi.",
       });
     } catch (err) {
       setNotice({
@@ -341,7 +340,7 @@ export function SettingsPanel() {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-12 flex items-center justify-center gap-2 text-sm text-slate-500">
         <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-        <span>Ayarlar ve Buffer kanalları yükleniyor…</span>
+        <span>Ayarlar yükleniyor…</span>
       </div>
     );
   }
@@ -351,11 +350,11 @@ export function SettingsPanel() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-2 border-b border-slate-200/80">
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-            Bağlantılar &amp; Sistem Ayarları
+            Bağlantılar &amp; Ayarlar
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Buffer sosyal medya kanallarınızı, Google AI Studio API anahtarınızı
-            ve kurumsal üslubu yönetin.
+            Bağlı sosyal medya hesaplarını, metin üretim servisini ve kurumsal
+            üslubu yönetin.
           </p>
         </div>
 
@@ -369,7 +368,7 @@ export function SettingsPanel() {
           ) : (
             <Save className="w-4 h-4" aria-hidden="true" />
           )}
-          <span>Ayarları Kaydet</span>
+          <span>Kaydet</span>
         </button>
       </div>
 
@@ -387,7 +386,7 @@ export function SettingsPanel() {
         </div>
       )}
 
-      {/* 1. Buffer Direct Integration & Auto-Discovered Channels */}
+      {/* 1. Connected Social Media Accounts */}
       <section className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -396,11 +395,11 @@ export function SettingsPanel() {
             </span>
             <div>
               <h2 className="text-sm sm:text-base font-semibold text-slate-900">
-                Buffer Sosyal Medya Hesapları (Otomatik Senkronizasyon)
+                Sosyal Medya Hesapları
               </h2>
               <p className="text-xs text-slate-500">
-                Buffer&apos;a bağladığınız her yeni sosyal medya hesabı burada
-                ve paylaşım oluşturma ekranında otomatik görünür.
+                Bağladığınız her yeni sosyal medya hesabı paylaşım ekranında
+                otomatik listelenir.
               </p>
             </div>
           </div>
@@ -409,13 +408,13 @@ export function SettingsPanel() {
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
-                Bağlı ({bufferChannels.length} Kanal
-                {bufferEmail ? ` · ${bufferEmail}` : ""})
+                {bufferChannels.length} Hesap Bağlı
+                {bufferEmail ? ` · ${bufferEmail}` : ""}
               </span>
             </span>
           ) : (
             <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full font-medium">
-              Buffer API Anahtarı Bekleniyor
+              Bağlantı Anahtarı Bekleniyor
             </span>
           )}
         </div>
@@ -426,18 +425,17 @@ export function SettingsPanel() {
           </div>
         )}
 
-        {/* Auto-Discovered Live Channels Grid */}
         {bufferChannels.length > 0 && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Bağlı Kanallar ({bufferChannels.length})
+                Aktif Hesaplar ({bufferChannels.length})
               </span>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   disabled={refreshingChannels}
-                  onClick={() => syncBufferChannels(bufferApiKey)}
+                  onClick={() => syncChannels(bufferApiKey)}
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-[#14284B] hover:underline cursor-pointer"
                 >
                   <RefreshCw
@@ -446,7 +444,7 @@ export function SettingsPanel() {
                     }`}
                     aria-hidden="true"
                   />
-                  <span>Kanalları Yenile</span>
+                  <span>Hesapları Yenile</span>
                 </button>
                 <a
                   href="https://publish.buffer.com/channels"
@@ -455,7 +453,7 @@ export function SettingsPanel() {
                   className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Buffer&apos;da Yeni Hesap Ekle</span>
+                  <span>Yeni Hesap Bağla</span>
                 </a>
               </div>
             </div>
@@ -544,24 +542,24 @@ export function SettingsPanel() {
           </div>
         )}
 
-        {/* Buffer API Key & Default Share Mode */}
+        {/* Service API Key & Default Share Mode */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-2 border-t border-slate-100">
           <div className="md:col-span-6">
             <label
-              htmlFor={`${baseId}-buffer-key`}
+              htmlFor={`${baseId}-social-key`}
               className="block text-xs font-medium text-slate-700 mb-1.5"
             >
-              Buffer Kişisel API Anahtarı{" "}
+              Sosyal Medya Bağlantı Anahtarı{" "}
               {maskedBufferKey && (
                 <span className="text-slate-400 font-normal">
                   ({maskedBufferKey} ·{" "}
-                  {bufferSource === "env" ? ".env" : "Veritabanı"})
+                  {bufferSource === "env" ? ".env" : "Kayıtlı"})
                 </span>
               )}
             </label>
             <div className="relative flex items-center">
               <input
-                id={`${baseId}-buffer-key`}
+                id={`${baseId}-social-key`}
                 name="buffer_api_key"
                 type={showBufferKey ? "text" : "password"}
                 value={bufferApiKey}
@@ -570,8 +568,8 @@ export function SettingsPanel() {
                 spellCheck={false}
                 placeholder={
                   maskedBufferKey
-                    ? "Anahtarı değiştirmek için yeni Buffer API Key girin..."
-                    : "publish.buffer.com/settings/api anahtarınız..."
+                    ? "Anahtarı güncellemek için yeni anahtar girin..."
+                    : "Erişim anahtarınız..."
                 }
                 className="w-full min-h-10 rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs focus:border-[#14284B]"
               />
@@ -579,9 +577,7 @@ export function SettingsPanel() {
                 type="button"
                 aria-pressed={showBufferKey}
                 aria-label={
-                  showBufferKey
-                    ? "Buffer anahtarını gizle"
-                    : "Buffer anahtarını göster"
+                  showBufferKey ? "Anahtarı gizle" : "Anahtarı göster"
                 }
                 onClick={() => setShowBufferKey((s) => !s)}
                 className="absolute right-2.5 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
@@ -632,7 +628,7 @@ export function SettingsPanel() {
         </div>
       </section>
 
-      {/* 2. Gemini AI Configuration */}
+      {/* 2. Content Generation Model Configuration */}
       <section className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -641,11 +637,11 @@ export function SettingsPanel() {
             </span>
             <div>
               <h2 className="text-sm sm:text-base font-semibold text-slate-900">
-                Google AI Studio (Gemini) Altyapısı
+                Metin Üretim Servisi
               </h2>
               <p className="text-xs text-slate-500">
-                Fotoğrafları ve kaba notları analiz ederek bağlı tüm Buffer
-                kanallarınıza özel kurumsal metin üretir.
+                Kurumsal paylaşım metinleri ve etiket üretimi için kullanılan
+                dil modeli ayarları.
               </p>
             </div>
           </div>
@@ -655,12 +651,12 @@ export function SettingsPanel() {
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
                 Aktif ({maskedGeminiKey} ·{" "}
-                {geminiSource === "env" ? ".env" : "Veritabanı"})
+                {geminiSource === "env" ? ".env" : "Kayıtlı"})
               </span>
             </span>
           ) : (
             <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full font-medium">
-              Henüz API anahtarı girilmedi
+              API Anahtarı Bekleniyor
             </span>
           )}
         </div>
@@ -668,14 +664,14 @@ export function SettingsPanel() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label
-              htmlFor={`${baseId}-gemini-key`}
+              htmlFor={`${baseId}-gen-key`}
               className="block text-xs font-medium text-slate-700 mb-1.5"
             >
-              Google AI Studio API Key
+              Metin Üretim API Anahtarı
             </label>
             <div className="relative flex items-center">
               <input
-                id={`${baseId}-gemini-key`}
+                id={`${baseId}-gen-key`}
                 name="gemini_api_key"
                 type={showGeminiKey ? "text" : "password"}
                 value={geminiApiKey}
@@ -685,7 +681,7 @@ export function SettingsPanel() {
                 placeholder={
                   maskedGeminiKey
                     ? `Kayıtlı anahtarı güncellemek için yeni anahtar girin (${maskedGeminiKey})`
-                    : "AIzaSy..."
+                    : "API anahtarınız..."
                 }
                 className="w-full min-h-10 rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs focus:border-[#14284B]"
               />
@@ -712,20 +708,20 @@ export function SettingsPanel() {
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label
-                htmlFor={`${baseId}-gemini-model`}
+                htmlFor={`${baseId}-gen-model`}
                 className="text-xs font-medium text-slate-700"
               >
-                Gemini Modeli
+                Dil Modeli
               </label>
               <span className="text-[11px] text-slate-400">
                 {modelsSource === "live"
-                  ? `Google API'den canlı (${mergedModels.length} model)`
-                  : "Varsayılan liste (API Key sonrası otomatik güncellenir)"}
+                  ? `Güncel liste (${mergedModels.length} model)`
+                  : "Varsayılan liste"}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <CustomSelect
-                id={`${baseId}-gemini-model`}
+                id={`${baseId}-gen-model`}
                 name="gemini_model"
                 value={geminiModel}
                 options={mergedModels.map((m) => ({
@@ -740,7 +736,7 @@ export function SettingsPanel() {
                 type="button"
                 disabled={refreshingModels}
                 onClick={() => loadLiveModels(geminiApiKey)}
-                aria-label="Google API üzerinden güncel Gemini modellerini çek"
+                aria-label="Güncel dil modellerini yenile"
                 className="inline-flex items-center justify-center min-h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 shrink-0 cursor-pointer"
               >
                 <RefreshCw
@@ -754,11 +750,7 @@ export function SettingsPanel() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <p className="text-xs text-slate-400">
-            API anahtarınız girildiğinde yeni çıkan Gemini modelleri Google
-            sunucularından otomatik çekilerek açılır listeye eklenir.
-          </p>
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
           <button
             type="button"
             disabled={testingTarget !== null}
@@ -770,12 +762,12 @@ export function SettingsPanel() {
             ) : (
               <Zap className="w-3.5 h-3.5" aria-hidden="true" />
             )}
-            <span>Gemini&apos;yi Test Et</span>
+            <span>Bağlantıyı Test Et</span>
           </button>
         </div>
       </section>
 
-      {/* 3. PostgreSQL & Corporate Voice Profile */}
+      {/* 3. Database & Corporate Voice Profile */}
       <section className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -783,7 +775,7 @@ export function SettingsPanel() {
               <Database className="w-4 h-4" aria-hidden="true" />
             </span>
             <h2 className="text-sm sm:text-base font-semibold text-slate-900">
-              PostgreSQL Altyapısı &amp; Kurumsal Kimlik Rehberi
+              Veritabanı &amp; Kurumsal Kimlik Rehberi
             </h2>
           </div>
 
@@ -802,8 +794,8 @@ export function SettingsPanel() {
             />
             <span>
               {dbStatus.hasExternalUrl
-                ? "Harici PostgreSQL (DATABASE_URL) Aktif"
-                : "Yerleşik PostgreSQL Aktif (.env içine DATABASE_URL girildiğinde harici DB'ye bağlanır)"}
+                ? "Harici Veritabanı Aktif"
+                : "Yerel Veritabanı Aktif"}
             </span>
           </span>
         </div>
@@ -813,8 +805,7 @@ export function SettingsPanel() {
             htmlFor={`${baseId}-org-profile`}
             className="block text-xs font-medium text-slate-700 mb-1.5"
           >
-            GAÜN TARGET TTO Kurumsal Dil ve Üslup Tanımı (Gemini Sistem
-            Talimatı)
+            Kurumsal Dil ve Üslup Tanımı
           </label>
           <textarea
             id={`${baseId}-org-profile`}

@@ -10,23 +10,23 @@ export interface GeminiModelOption {
 export const FALLBACK_GEMINI_MODELS: GeminiModelOption[] = [
   {
     id: "gemini-4-hydrogen",
-    label: "Gemini 4 Hydrogen (Önerilen · Hızlı & Çok Modlu)",
+    label: "Hydrogen 4 (Önerilen · Hızlı & Çok Modlu)",
   },
   {
     id: "gemini-4-argon",
-    label: "Gemini 4 Argon (Dengeli Üretim & Muhakeme)",
+    label: "Argon 4 (Dengeli Üretim & Muhakeme)",
   },
   {
     id: "gemini-4-neon",
-    label: "Gemini 4 Neon (Üst Düzey Kurumsal Dil)",
+    label: "Neon 4 (Üst Düzey Kurumsal Dil)",
   },
   {
     id: "gemini-4-carbon",
-    label: "Gemini 4 Carbon (En Güçlü Derin Muhakeme)",
+    label: "Carbon 4 (Derin Muhakeme)",
   },
   {
     id: "gemini-3.5-flash-lite",
-    label: "Gemini 3.5 Flash-Lite (Ultra Hızlı / Ekonomik)",
+    label: "Flash-Lite 3.5 (Hızlı / Ekonomik)",
   },
 ];
 
