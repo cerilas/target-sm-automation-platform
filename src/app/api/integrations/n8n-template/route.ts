@@ -76,7 +76,16 @@ export async function GET() {
       {
         parameters: {
           method: "POST",
-          url: "https://graph.facebook.com/v21.0/YOUR_IG_USER_ID/media",
+          url: "https://graph.instagram.com/v21.0/YOUR_IG_USER_ID/media",
+          sendHeaders: true,
+          headerParameters: {
+            parameters: [
+              {
+                name: "Authorization",
+                value: "Bearer YOUR_IG_ACCESS_TOKEN",
+              },
+            ],
+          },
           sendBody: true,
           bodyParameters: {
             parameters: [
@@ -92,10 +101,39 @@ export async function GET() {
           },
         },
         id: "instagram-container",
-        name: "Instagram Medya Oluştur",
+        name: "1. Instagram Medya Hazırla",
         type: "n8n-nodes-base.httpRequest",
         typeVersion: 4.2,
         position: [740, 300],
+      },
+      {
+        parameters: {
+          method: "POST",
+          url: "https://graph.instagram.com/v21.0/YOUR_IG_USER_ID/media_publish",
+          sendHeaders: true,
+          headerParameters: {
+            parameters: [
+              {
+                name: "Authorization",
+                value: "Bearer YOUR_IG_ACCESS_TOKEN",
+              },
+            ],
+          },
+          sendBody: true,
+          bodyParameters: {
+            parameters: [
+              {
+                name: "creation_id",
+                value: "={{ $json.id }}",
+              },
+            ],
+          },
+        },
+        id: "instagram-publish",
+        name: "2. Instagram Yayınla",
+        type: "n8n-nodes-base.httpRequest",
+        typeVersion: 4.2,
+        position: [980, 300],
       },
       {
         parameters: {
@@ -157,7 +195,13 @@ export async function GET() {
         main: [[{ node: "LinkedIn Kurumsal Paylaşım", type: "main", index: 0 }], []],
       },
       "Instagram Seçili mi?": {
-        main: [[{ node: "Instagram Medya Oluştur", type: "main", index: 0 }], []],
+        main: [
+          [{ node: "1. Instagram Medya Hazırla", type: "main", index: 0 }],
+          [],
+        ],
+      },
+      "1. Instagram Medya Hazırla": {
+        main: [[{ node: "2. Instagram Yayınla", type: "main", index: 0 }]],
       },
       "X Seçili mi?": {
         main: [[{ node: "X (Twitter) Paylaşım", type: "main", index: 0 }], []],
