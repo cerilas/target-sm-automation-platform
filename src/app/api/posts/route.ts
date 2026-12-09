@@ -60,15 +60,10 @@ export async function POST(request: Request) {
       body.targetPlatforms
     )
       ? body.targetPlatforms
-      : ["linkedin", "instagram", "x"];
+      : [];
 
-    const emptyVariants: PlatformVariants = {
-      linkedin: { text: "", hashtags: [] },
-      instagram: { text: "", hashtags: [] },
-      x: { text: "", hashtags: [] },
-    };
-
-    const variants: PlatformVariants = body.variants || emptyVariants;
+    const variants: PlatformVariants =
+      body.variants && typeof body.variants === "object" ? body.variants : {};
     const status: PostStatus = body.status || "pending_approval";
     const title =
       String(body.title || "").trim() ||

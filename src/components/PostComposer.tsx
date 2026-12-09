@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Award,
   Building2,
+  Check,
   CheckCircle2,
   Handshake,
   ImagePlus,
@@ -13,6 +14,7 @@ import {
   Loader2,
   Megaphone,
   Plus,
+  RefreshCw,
   Send,
   Sparkles,
   Trash2,
@@ -21,19 +23,14 @@ import {
 import { PlatformVariantEditor } from "@/components/PlatformVariantEditor";
 import { LocationPicker } from "@/components/LocationPicker";
 import {
-  PLATFORM_META,
+  getServiceMeta,
+  normalizeServiceKey,
+  type BufferChannelRecord,
   type PlatformVariants,
   type PostAnswer,
   type PostTypeItem,
-  type SocialPlatform,
   type UploadedPhoto,
 } from "@/lib/types";
-
-const EMPTY_VARIANTS: PlatformVariants = {
-  linkedin: { text: "", hashtags: [] },
-  instagram: { text: "", hashtags: [] },
-  x: { text: "", hashtags: [] },
-};
 
 function PostTypeIcon({ name }: { name: string }) {
   const cls = "w-4 h-4 shrink-0";
@@ -69,15 +66,13 @@ export function PostComposer() {
   const [locationLat, setLocationLat] = useState<string | null>("37.0394");
   const [locationLng, setLocationLng] = useState<string | null>("37.3142");
 
-  const [targetPlatforms, setTargetPlatforms] = useState<SocialPlatform[]>([
-    "linkedin",
-    "instagram",
-    "x",
-  ]);
+  const [channels, setChannels] = useState<BufferChannelRecord[]>([]);
+  const [selectedChannelIds, setSelectedChannelIds] = useState<string[]>([]);
+  const [syncingChannels, setSyncingChannels] = useState(false);
 
   const [title, setTitle] = useState("");
   const [authorNote, setAuthorNote] = useState("");
-  const [variants, setVariants] = useState<PlatformVariants>(EMPTY_VARIANTS);
+  const [variants, setVariants] = useState<PlatformVariants>({});
 
   const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(
     null
@@ -117,9 +112,48 @@ export function PostComposer() {
         if (settingsData?.gemini) {
           setGeminiConfigured(Boolean(settingsData.gemini.configured));
         }
+        if (Array.isArray(settingsData?.buffer?.channels)) {
+          const liveChannels: BufferChannelRecord[] =
+            settingsData.buffer.channels;
+          setChannels(liveChannels);
+          const defaultSelected = liveChannels
+            .filter((c) => c.enabled)
+            .map((c) => c.id);
+          setSelectedChannelIds(
+            defaultSelected.length > 0
+              ? defaultSelected
+              : liveChannels.map((c) => c.id)
+          );
+        }
       })
       .catch(() => {});
   }, []);
+
+  const refreshBufferChannels = async () => {
+    setSyncingChannels(true);
+    try {
+      const res = await fetch("/api/buffer/channels");
+      const data = await res.json();
+      if (Array.isArray(data?.channels)) {
+        const live: BufferChannelRecord[] = data.channels;
+        setChannels(live);
+        setSelectedChannelIds((prev) => {
+          // Keep existing valid selections + auto-select newly added Buffer channels
+          const prevSet = new Set(prev);
+          const existingIds = new Set(channels.map((c) => c.id));
+          const updated: string[] = [];
+          for (const ch of live) {
+            if (prevSet.has(ch.id) || (!existingIds.has(ch.id) && ch.enabled)) {
+              updated.push(ch.id);
+            }
+          }
+          return updated.length > 0 ? updated : live.map((c) => c.id);
+        });
+      }
+    } finally {
+      setSyncingChannels(false);
+    }
+  };
 
   const selectedType = postTypes.find((t) => t.id === selectedTypeId) || null;
 
@@ -158,13 +192,13 @@ export function PostComposer() {
     }
   };
 
-  const togglePlatform = (platform: SocialPlatform) => {
-    setTargetPlatforms((prev) => {
-      if (prev.includes(platform)) {
+  const toggleChannel = (channelId: string) => {
+    setSelectedChannelIds((prev) => {
+      if (prev.includes(channelId)) {
         if (prev.length === 1) return prev;
-        return prev.filter((p) => p !== platform);
+        return prev.filter((id) => id !== channelId);
       }
-      return [...prev, platform];
+      return [...prev, channelId];
     });
   };
 
@@ -175,6 +209,17 @@ export function PostComposer() {
       label: q.label,
       value: (answersMap[q.id] || "").trim(),
     }));
+  };
+
+  const getActiveServices = (): string[] => {
+    const picked = channels
+      .filter((c) => selectedChannelIds.includes(c.id))
+      .map((c) => normalizeServiceKey(c.service));
+    const all = channels.map((c) => normalizeServiceKey(c.service));
+    const combined = Array.from(new Set([...picked, ...all]));
+    return combined.length > 0
+      ? combined
+      : ["linkedin", "instagram", "facebook"];
   };
 
   const handleGenerate = async (demoMode = false) => {
@@ -201,6 +246,7 @@ export function PostComposer() {
           postTypeId: selectedType.id,
           answers,
           photos,
+          services: getActiveServices(),
           locationName,
           authorNote,
           demoMode,
@@ -218,7 +264,7 @@ export function PostComposer() {
         return;
       }
 
-      setVariants(data.variants);
+      setVariants(data.variants || {});
       if (data.title) setTitle(data.title);
       if (!locationName && data.suggestedLocation) {
         setLocationName(data.suggestedLocation);
@@ -227,8 +273,8 @@ export function PostComposer() {
       setFeedback({
         type: "success",
         text: data.isDemo
-          ? "Örnek kurumsal paylaşım taslakları oluşturuldu. Sağ panelden düzenleyip onaya gönderebilirsiniz."
-          : `Gemini (${data.modelUsed}) kurumsal metinleri ve etiketleri oluşturdu.`,
+          ? "Bağlı tüm Buffer kanallarınız için örnek kurumsal taslaklar oluşturuldu. Sağ panelden düzenleyip onaya gönderebilirsiniz."
+          : `Gemini (${data.modelUsed}) bağlı Buffer kanallarınıza özel kurumsal metinleri ve etiketleri oluşturdu.`,
       });
     } catch (err) {
       setFeedback({
@@ -246,10 +292,9 @@ export function PostComposer() {
   const handleSavePost = async (status: "draft" | "pending_approval") => {
     if (!selectedType) return;
 
-    const hasGeneratedText =
-      variants.linkedin.text.trim() ||
-      variants.instagram.text.trim() ||
-      variants.x.text.trim();
+    const hasGeneratedText = Object.values(variants).some((v) =>
+      Boolean(v?.text?.trim())
+    );
 
     if (status === "pending_approval" && !hasGeneratedText) {
       setFeedback({
@@ -274,7 +319,10 @@ export function PostComposer() {
           locationName,
           locationLat,
           locationLng,
-          targetPlatforms,
+          targetPlatforms:
+            selectedChannelIds.length > 0
+              ? selectedChannelIds
+              : getActiveServices(),
           variants,
           authorNote,
           status,
@@ -334,29 +382,28 @@ export function PostComposer() {
     }
   };
 
-  const hasContent =
-    Boolean(variants.linkedin.text.trim()) ||
-    Boolean(variants.instagram.text.trim()) ||
-    Boolean(variants.x.text.trim());
+  const hasContent = Object.values(variants).some((v) =>
+    Boolean(v?.text?.trim())
+  );
 
   return (
     <div className="space-y-6">
       {/* Minimalist Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-2 border-b border-zinc-200/80">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-2 border-b border-slate-200/80">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
             Yeni Kurumsal Paylaşım
           </h1>
-          <p className="text-sm text-zinc-500 mt-0.5">
+          <p className="text-sm text-slate-500 mt-0.5">
             Fotoğrafları yükleyin, paylaşım türünü seçip kısa notlarınızı yazın;
-            Gemini kurumsal metinleri hazırlasın.
+            Gemini bağlı tüm Buffer hesaplarınıza uygun metinleri hazırlasın.
           </p>
         </div>
 
         {geminiConfigured === false && (
           <Link
             href="/settings"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 transition-colors self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100 transition-colors self-start sm:self-auto"
           >
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Gemini API Anahtarı Ekle</span>
@@ -373,7 +420,7 @@ export function PostComposer() {
               ? "border-red-200 bg-red-50 text-red-800"
               : feedback.type === "success"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-zinc-200 bg-white text-zinc-700"
+                : "border-slate-200 bg-white text-slate-700"
           }`}
         >
           <span>{feedback.text}</span>
@@ -381,14 +428,14 @@ export function PostComposer() {
             <div className="flex items-center gap-2 shrink-0">
               <Link
                 href="/settings"
-                className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-medium"
+                className="px-3 py-1.5 rounded-xl bg-[#14284B] text-white text-xs font-medium"
               >
                 API Anahtarı Gir
               </Link>
               <button
                 type="button"
                 onClick={() => handleGenerate(true)}
-                className="px-3 py-1.5 rounded-lg border border-red-300 bg-white text-zinc-800 text-xs font-medium hover:bg-zinc-50"
+                className="px-3 py-1.5 rounded-xl border border-red-300 bg-white text-slate-800 text-xs font-medium hover:bg-slate-50 cursor-pointer"
               >
                 Örnek Taslakla Önizle
               </button>
@@ -404,12 +451,12 @@ export function PostComposer() {
           className="lg:col-span-6 space-y-5"
         >
           {/* 1. Photo Upload Card */}
-          <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5 space-y-3.5">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs space-y-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-zinc-900">
+              <h2 className="text-sm font-semibold text-slate-900">
                 1. Fotoğraflar
               </h2>
-              <span className="text-xs text-zinc-400">
+              <span className="text-xs text-slate-400">
                 {photos.length} fotoğraf yüklendi
               </span>
             </div>
@@ -420,7 +467,7 @@ export function PostComposer() {
                 e.preventDefault();
                 handlePhotoUpload(e.dataTransfer.files);
               }}
-              className="rounded-lg border border-dashed border-zinc-300 bg-zinc-50/60 hover:bg-zinc-50 transition-colors p-4 text-center"
+              className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 hover:bg-slate-50 hover:border-[#14284B]/40 transition-colors p-4 text-center"
             >
               <input
                 ref={fileInputRef}
@@ -437,21 +484,21 @@ export function PostComposer() {
               >
                 {uploading ? (
                   <Loader2
-                    className="w-5 h-5 text-zinc-500 animate-spin"
+                    className="w-5 h-5 text-[#14284B] animate-spin"
                     aria-hidden="true"
                   />
                 ) : (
                   <ImagePlus
-                    className="w-5 h-5 text-zinc-500"
+                    className="w-5 h-5 text-slate-500"
                     aria-hidden="true"
                   />
                 )}
-                <span className="text-xs sm:text-sm font-medium text-zinc-800">
+                <span className="text-xs sm:text-sm font-medium text-slate-800">
                   {uploading
                     ? "Fotoğraflar yükleniyor…"
                     : "Fotoğraf seçin veya buraya sürükleyin"}
                 </span>
-                <span className="text-xs text-zinc-400">
+                <span className="text-xs text-slate-400">
                   JPG, PNG, WebP · Gemini görselleri analiz ederek metne yansıtır
                 </span>
               </label>
@@ -462,7 +509,7 @@ export function PostComposer() {
                 {photos.map((photo) => (
                   <li
                     key={photo.id}
-                    className="relative group rounded-lg overflow-hidden border border-zinc-200 aspect-4/3 bg-zinc-100"
+                    className="relative group rounded-xl overflow-hidden border border-slate-200 aspect-4/3 bg-slate-100"
                   >
                     <img
                       src={photo.url}
@@ -479,7 +526,7 @@ export function PostComposer() {
                         )
                       }
                       aria-label={`${photo.originalName} fotoğrafını kaldır`}
-                      className="absolute top-1.5 right-1.5 p-1 rounded-md bg-zinc-900/75 text-white hover:bg-zinc-900 transition-opacity"
+                      className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-slate-900/75 text-white hover:bg-red-600 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
@@ -490,15 +537,15 @@ export function PostComposer() {
           </div>
 
           {/* 2. Post Type & Dynamic Questions */}
-          <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5 space-y-4">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-zinc-900">
+              <h2 className="text-sm font-semibold text-slate-900">
                 2. Paylaşım Türü ve Kısa Notlar
               </h2>
               <button
                 type="button"
                 onClick={() => newTypeDialogRef.current?.showModal()}
-                className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 hover:text-zinc-900"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#14284B] hover:underline cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Yeni Tür</span>
@@ -513,10 +560,10 @@ export function PostComposer() {
                   return (
                     <label
                       key={pt.id}
-                      className={`cursor-pointer flex items-start gap-2.5 rounded-lg border p-3 transition-colors ${
+                      className={`cursor-pointer flex items-start gap-2.5 rounded-xl border p-3 transition-all ${
                         active
-                          ? "border-zinc-900 bg-zinc-900 text-white"
-                          : "border-zinc-200 bg-white text-zinc-800 hover:border-zinc-300"
+                          ? "border-[#14284B] bg-[#14284B] text-white shadow-2xs"
+                          : "border-slate-200 bg-white text-slate-800 hover:border-slate-300"
                       }`}
                     >
                       <input
@@ -529,7 +576,7 @@ export function PostComposer() {
                       />
                       <span
                         className={`mt-0.5 ${
-                          active ? "text-zinc-200" : "text-zinc-500"
+                          active ? "text-slate-200" : "text-[#14284B]"
                         }`}
                       >
                         <PostTypeIcon name={pt.icon} />
@@ -540,7 +587,7 @@ export function PostComposer() {
                         </span>
                         <span
                           className={`block text-[11px] mt-0.5 line-clamp-1 ${
-                            active ? "text-zinc-300" : "text-zinc-400"
+                            active ? "text-slate-300" : "text-slate-400"
                           }`}
                         >
                           {pt.description}
@@ -553,18 +600,21 @@ export function PostComposer() {
             </fieldset>
 
             {selectedType && (
-              <div className="pt-2 space-y-3.5 border-t border-zinc-100">
+              <div className="pt-2 space-y-3.5 border-t border-slate-100">
                 {selectedType.questions.map((q, index) => {
                   const fieldId = `${baseId}-q-${q.id}`;
                   return (
                     <div key={q.id} className="space-y-1">
                       <label
                         htmlFor={fieldId}
-                        className="block text-xs font-medium text-zinc-700"
+                        className="block text-xs font-medium text-slate-700"
                       >
                         {index + 1}. {q.label}
                         {q.required && (
-                          <span className="text-zinc-400 ml-1" aria-hidden="true">
+                          <span
+                            className="text-slate-400 ml-1"
+                            aria-hidden="true"
+                          >
                             *
                           </span>
                         )}
@@ -581,7 +631,7 @@ export function PostComposer() {
                           }))
                         }
                         placeholder={q.placeholder}
-                        className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 transition-colors resize-y"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14284B] transition-colors resize-y shadow-2xs"
                       />
                     </div>
                   );
@@ -590,10 +640,10 @@ export function PostComposer() {
             )}
           </div>
 
-          {/* 3. Location & Target Accounts */}
-          <div className="rounded-xl border border-zinc-200 bg-white p-4 sm:p-5 space-y-4">
-            <h2 className="text-sm font-semibold text-zinc-900">
-              3. Konum ve Paylaşılacak Hesaplar
+          {/* 3. Location & Auto-Discovered Buffer Accounts */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
+            <h2 className="text-sm font-semibold text-slate-900">
+              3. Konum ve Paylaşılacak Buffer Hesapları
             </h2>
 
             <LocationPicker
@@ -605,46 +655,106 @@ export function PostComposer() {
               }}
             />
 
-            <fieldset className="pt-2 border-t border-zinc-100">
-              <legend className="text-xs font-medium text-zinc-700 mb-2">
-                Hedef Sosyal Medya Hesapları
-              </legend>
-              <div className="flex flex-wrap gap-2">
-                {(["linkedin", "instagram", "x"] as SocialPlatform[]).map(
-                  (platform) => {
-                    const checked = targetPlatforms.includes(platform);
-                    const meta = PLATFORM_META[platform];
+            <fieldset className="pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-between mb-2.5">
+                <legend className="text-xs font-medium text-slate-700">
+                  Hedef Sosyal Medya Hesapları (Buffer&apos;dan Otomatik)
+                </legend>
+                <button
+                  type="button"
+                  disabled={syncingChannels}
+                  onClick={refreshBufferChannels}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#14284B] hover:underline cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`w-3 h-3 ${
+                      syncingChannels ? "animate-spin" : ""
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>Yenile</span>
+                </button>
+              </div>
+
+              {channels.length === 0 ? (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-600 flex items-center justify-between gap-2">
+                  <span>Henüz bağlı Buffer kanalı bulunamadı.</span>
+                  <Link
+                    href="/settings"
+                    className="font-semibold text-[#14284B] hover:underline"
+                  >
+                    Ayarlardan Bağla
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {channels.map((ch) => {
+                    const checked = selectedChannelIds.includes(ch.id);
+                    const meta = getServiceMeta(ch.service);
                     return (
                       <label
-                        key={platform}
-                        className={`cursor-pointer inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                        key={ch.id}
+                        className={`cursor-pointer flex items-center justify-between gap-2.5 p-2.5 rounded-xl border transition-all ${
                           checked
-                            ? "border-zinc-900 bg-zinc-900 text-white"
-                            : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
+                            ? "border-[#14284B] bg-[#14284B]/5 text-slate-900 ring-1 ring-[#14284B]"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                         }`}
                       >
                         <input
                           type="checkbox"
-                          name={`platform_${platform}`}
+                          name={`channel_${ch.id}`}
                           checked={checked}
-                          onChange={() => togglePlatform(platform)}
+                          onChange={() => toggleChannel(ch.id)}
                           className="sr-only"
                         />
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="relative shrink-0">
+                            {ch.avatar ? (
+                              <img
+                                src={ch.avatar}
+                                alt=""
+                                width={32}
+                                height={32}
+                                className="w-8 h-8 rounded-full object-cover border border-slate-200 bg-white"
+                              />
+                            ) : (
+                              <span
+                                className={`w-8 h-8 rounded-full inline-flex items-center justify-center text-[10px] font-bold ${meta.badgeBg}`}
+                              >
+                                {meta.shortLabel}
+                              </span>
+                            )}
+                            <span
+                              className={`absolute -bottom-0.5 -right-0.5 inline-flex items-center justify-center w-4 h-4 rounded-full text-[8px] font-bold ring-1 ring-white ${meta.badgeBg}`}
+                            >
+                              {meta.shortLabel}
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <span className="block text-xs font-semibold truncate">
+                              {ch.displayName}
+                            </span>
+                            <span className="block text-[11px] text-slate-400 truncate">
+                              {meta.label}
+                            </span>
+                          </div>
+                        </div>
+
                         <span
-                          className={`inline-flex items-center justify-center w-4 h-4 rounded text-[10px] font-bold ${
+                          className={`w-4.5 h-4.5 rounded-md flex items-center justify-center border shrink-0 ${
                             checked
-                              ? "bg-white text-zinc-900"
-                              : "bg-zinc-100 text-zinc-700"
+                              ? "bg-[#14284B] border-[#14284B] text-white"
+                              : "border-slate-300 bg-white"
                           }`}
+                          aria-hidden="true"
                         >
-                          {meta.shortLabel}
+                          {checked && <Check className="w-3 h-3" />}
                         </span>
-                        <span>{meta.label}</span>
                       </label>
                     );
-                  }
-                )}
-              </div>
+                  })}
+                </div>
+              )}
             </fieldset>
 
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
@@ -652,7 +762,7 @@ export function PostComposer() {
                 type="button"
                 disabled={generating}
                 onClick={() => handleGenerate(false)}
-                className="flex-1 inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-60 text-white text-sm font-medium transition-colors"
+                className="flex-1 inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl bg-[#14284B] hover:bg-[#1C3664] disabled:opacity-60 text-white text-sm font-medium transition-colors shadow-2xs cursor-pointer"
               >
                 {generating ? (
                   <>
@@ -675,7 +785,7 @@ export function PostComposer() {
                   type="button"
                   disabled={generating}
                   onClick={() => handleGenerate(true)}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-medium text-zinc-700 transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
                 >
                   <span>Örnek Taslak Üret</span>
                 </button>
@@ -689,11 +799,11 @@ export function PostComposer() {
           aria-label="Oluşturulan kurumsal paylaşımlar"
           className="lg:col-span-6 space-y-4 lg:sticky lg:top-20"
         >
-          <div className="rounded-xl border border-zinc-200 bg-white p-4 space-y-3">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor={`${baseId}-post-title`}
-                className="text-xs font-medium text-zinc-700"
+                className="text-xs font-medium text-slate-700"
               >
                 İç Takip Başlığı (Onay listesinde görünür)
               </label>
@@ -714,23 +824,24 @@ export function PostComposer() {
                   ? `Örn: ${selectedType.name} — Kurumsal Paylaşım`
                   : "Paylaşım başlığı..."
               }
-              className="w-full min-h-10 rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900"
+              className="w-full min-h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14284B] shadow-2xs"
             />
           </div>
 
           <PlatformVariantEditor
             variants={variants}
-            targetPlatforms={targetPlatforms}
+            channels={channels}
+            selectedChannelIds={selectedChannelIds}
             onChange={setVariants}
             photos={photos}
             locationName={locationName}
           />
 
-          <div className="rounded-xl border border-zinc-200 bg-white p-4 space-y-3">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
             <div>
               <label
                 htmlFor={`${baseId}-author-note`}
-                className="block text-xs font-medium text-zinc-700 mb-1"
+                className="block text-xs font-medium text-slate-700 mb-1"
               >
                 Yöneticiye İletilecek Not (Opsiyonel)
               </label>
@@ -740,7 +851,7 @@ export function PostComposer() {
                 value={authorNote}
                 onChange={(e) => setAuthorNote(e.target.value)}
                 placeholder="Örn: Protokol fotoğrafları basın biriminden seçildi."
-                className="w-full min-h-9 rounded-lg border border-zinc-200 bg-white px-3 text-xs text-zinc-900 placeholder:text-zinc-400"
+                className="w-full min-h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-400 shadow-2xs"
               />
             </div>
 
@@ -749,7 +860,7 @@ export function PostComposer() {
                 type="button"
                 disabled={saving !== null}
                 onClick={() => handleSavePost("draft")}
-                className="min-h-10 px-4 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs sm:text-sm font-medium text-zinc-700 transition-colors"
+                className="min-h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 transition-colors cursor-pointer"
               >
                 {saving === "draft" ? "Kaydediliyor…" : "Taslak Kaydet"}
               </button>
@@ -758,7 +869,7 @@ export function PostComposer() {
                 type="button"
                 disabled={saving !== null}
                 onClick={() => handleSavePost("pending_approval")}
-                className="inline-flex items-center justify-center gap-2 min-h-10 px-5 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:opacity-60 text-xs sm:text-sm font-medium text-white transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-10 px-5 rounded-xl bg-[#14284B] hover:bg-[#1C3664] disabled:opacity-60 text-xs sm:text-sm font-medium text-white transition-colors shadow-2xs cursor-pointer"
               >
                 {saving === "pending_approval" ? (
                   <>
@@ -785,15 +896,15 @@ export function PostComposer() {
         ref={newTypeDialogRef}
         aria-labelledby={`${baseId}-dialog-title`}
         {...({ closedby: "any" } as Record<string, string>)}
-        className="m-auto w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-900 shadow-xl"
+        className="m-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl"
       >
         <h1
           id={`${baseId}-dialog-title`}
-          className="text-base font-semibold text-zinc-900"
+          className="text-base font-semibold text-slate-900"
         >
           Yeni Paylaşım Türü Tanımla
         </h1>
-        <p className="text-xs text-zinc-500 mt-1">
+        <p className="text-xs text-slate-500 mt-1">
           TARGET TTO için özel bir paylaşım kategorisi ve yönlendirici sorular
           ekleyin.
         </p>
@@ -802,7 +913,7 @@ export function PostComposer() {
           <div>
             <label
               htmlFor={`${baseId}-new-type-name`}
-              className="block text-xs font-medium text-zinc-700 mb-1"
+              className="block text-xs font-medium text-slate-700 mb-1"
             >
               Tür Adı *
             </label>
@@ -814,14 +925,14 @@ export function PostComposer() {
               value={newTypeName}
               onChange={(e) => setNewTypeName(e.target.value)}
               placeholder="Örn: Patent Tescil Duyurusu"
-              className="w-full min-h-10 rounded-lg border border-zinc-200 px-3 text-sm"
+              className="w-full min-h-10 rounded-xl border border-slate-200 px-3 text-sm"
             />
           </div>
 
           <div>
             <label
               htmlFor={`${baseId}-new-type-desc`}
-              className="block text-xs font-medium text-zinc-700 mb-1"
+              className="block text-xs font-medium text-slate-700 mb-1"
             >
               Kısa Açıklama
             </label>
@@ -831,20 +942,17 @@ export function PostComposer() {
               value={newTypeDesc}
               onChange={(e) => setNewTypeDesc(e.target.value)}
               placeholder="Örn: Ulusal ve uluslararası patent tescil haberleri"
-              className="w-full min-h-9 rounded-lg border border-zinc-200 px-3 text-xs"
+              className="w-full min-h-9 rounded-xl border border-slate-200 px-3 text-xs"
             />
           </div>
 
           <fieldset className="space-y-2">
-            <legend className="text-xs font-medium text-zinc-700">
+            <legend className="text-xs font-medium text-slate-700">
               Sorular (3–4 adet önerilir)
             </legend>
             {newTypeQuestions.map((qVal, idx) => (
               <div key={idx}>
-                <label
-                  htmlFor={`${baseId}-new-q-${idx}`}
-                  className="sr-only"
-                >
+                <label htmlFor={`${baseId}-new-q-${idx}`} className="sr-only">
                   Soru {idx + 1}
                 </label>
                 <input
@@ -858,35 +966,33 @@ export function PostComposer() {
                     setNewTypeQuestions(copy);
                   }}
                   placeholder={`${idx + 1}. soru (Örn: Buluşun konusu nedir?)`}
-                  className="w-full min-h-9 rounded-lg border border-zinc-200 px-3 text-xs"
+                  className="w-full min-h-9 rounded-xl border border-slate-200 px-3 text-xs"
                 />
               </div>
             ))}
             {newTypeQuestions.length < 5 && (
               <button
                 type="button"
-                onClick={() =>
-                  setNewTypeQuestions((prev) => [...prev, ""])
-                }
-                className="text-xs text-zinc-600 hover:text-zinc-900 font-medium"
+                onClick={() => setNewTypeQuestions((prev) => [...prev, ""])}
+                className="text-xs text-[#14284B] hover:underline font-medium cursor-pointer"
               >
                 + Soru satırı ekle
               </button>
             )}
           </fieldset>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
             <button
               type="button"
               onClick={() => newTypeDialogRef.current?.close()}
-              className="min-h-9 px-3.5 rounded-lg border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+              className="min-h-9 px-3.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               Vazgeç
             </button>
             <button
               type="submit"
               disabled={creatingType}
-              className="min-h-9 px-4 rounded-lg bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800"
+              className="min-h-9 px-4 rounded-xl bg-[#14284B] text-white text-xs font-medium hover:bg-[#1C3664] cursor-pointer"
             >
               {creatingType ? "Kaydediliyor…" : "Türü Kaydet"}
             </button>

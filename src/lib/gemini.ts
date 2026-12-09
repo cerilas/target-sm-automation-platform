@@ -3,17 +3,21 @@ import path from "node:path";
 import { GoogleGenAI } from "@google/genai";
 import { getEffectiveGeminiKey, getSettingValue } from "@/lib/settings";
 import { DEFAULT_ORG_PROFILE } from "@/db/seed-data";
-import type {
-  PlatformVariants,
-  PostAnswer,
-  PostTypeItem,
-  UploadedPhoto,
+import {
+  getServiceMeta,
+  normalizeServiceKey,
+  type PlatformVariant,
+  type PlatformVariants,
+  type PostAnswer,
+  type PostTypeItem,
+  type UploadedPhoto,
 } from "@/lib/types";
 
 export interface GenerationInput {
   postType: PostTypeItem;
   answers: PostAnswer[];
   photos: UploadedPhoto[];
+  services: string[]; // Dynamic list of active Buffer services, e.g. ["facebook", "instagram", "linkedin"]
   locationName?: string;
   authorNote?: string;
   revisionInstruction?: string;
@@ -26,6 +30,13 @@ export interface GenerationOutput {
   variants: PlatformVariants;
   modelUsed: string;
   isDemo?: boolean;
+}
+
+function getUniqueServices(services: string[]): string[] {
+  const list = services
+    .map(normalizeServiceKey)
+    .filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i);
+  return list.length > 0 ? list : ["linkedin", "instagram", "facebook"];
 }
 
 function normalizeHashtags(tags: unknown, maxCount: number): string[] {
@@ -50,13 +61,23 @@ function normalizeHashtags(tags: unknown, maxCount: number): string[] {
   return result;
 }
 
-function enforceXLimit(text: string, hashtags: string[]): {
-  text: string;
-  hashtags: string[];
-} {
-  const trimmedTags = hashtags.slice(0, 3);
+function enforceCharLimit(
+  service: string,
+  text: string,
+  hashtags: string[]
+): PlatformVariant {
+  const meta = getServiceMeta(service);
+  const maxTags =
+    service === "twitter"
+      ? 3
+      : service === "instagram"
+        ? 9
+        : service === "linkedin"
+          ? 6
+          : 5;
+  const trimmedTags = hashtags.slice(0, maxTags);
   const tagBlock = trimmedTags.length > 0 ? `\n\n${trimmedTags.join(" ")}` : "";
-  const maxTextLen = Math.max(80, 280 - tagBlock.length);
+  const maxTextLen = Math.max(80, meta.charLimit - tagBlock.length - 5);
 
   let cleanText = text.trim();
   if (cleanText.length > maxTextLen) {
@@ -104,6 +125,7 @@ export async function generateWithGemini(
     throw err;
   }
 
+  const activeServices = getUniqueServices(params.services);
   const model =
     (await getSettingValue("gemini_model")).trim() || "gemini-4-hydrogen";
   const orgProfile =
@@ -112,6 +134,10 @@ export async function generateWithGemini(
 
   const ai = new GoogleGenAI({ apiKey });
 
+  const serviceRules = activeServices
+    .map((svc) => `   - ${getServiceMeta(svc).promptRule}`)
+    .join("\n");
+
   const systemInstruction = `${orgProfile}
 
 Görevin: Yetkilinin kabaca yazdığı kısa notları ve (varsa) yüklenen etkinlik fotoğraflarını analiz ederek Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi (TARGET TTO) adına profesyonel, kurumsal, akıcı ve hatasız Türkçe sosyal medya paylaşımları üretmektir.
@@ -119,11 +145,9 @@ Görevin: Yetkilinin kabaca yazdığı kısa notları ve (varsa) yüklenen etkin
 Kurallar:
 1. Asla uydurma tarih, isim veya rakam ekleme; yalnızca verilen yanıtlara ve görsellerdeki genel bağlama sadık kal.
 2. Kurumsal saygınlığı koru; yapay veya abartılı reklam sloganlarından kaçın, yalın ve güçlü bir kurumsal Türkçe kullan.
-3. Her platformun doğasına uygun 3 ayrı uyarlama üret:
-   - LinkedIn: Kurumsal, akademik ve sanayi iş birliği vizyonunu yansıtan, paragraf yapısı düzenli (2-3 kısa paragraf) metin ve 4-6 kurumsal hashtag.
-   - Instagram: Görseli tamamlayan, samimi ama kurumsal çizgiyi bozmayan akıcı anlatım ve 6-9 ilgili hashtag.
-   - X (Twitter): Vurucu, net tek paragraf özet. Metin + boşluk + hashtag'lerin TOPLAM uzunluğu kesinlikle 275 karakteri geçmemelidir (2-3 hashtag).
-4. Hashtag'leri metnin içine gömme; yalnızca 'hashtags' dizisi içinde '#' ile başlayacak şekilde döndür (ör. ["#GaziantepÜniversitesi", "#TARGETTTO"]).`;
+3. Bağlı her sosyal medya platformunun doğasına uygun ayrı bir uyarlama üret:
+${serviceRules}
+4. Hashtag'leri metnin içine gömme; yalnızca ilgili platformun 'hashtags' dizisi içinde '#' ile başlayacak şekilde döndür (ör. ["#GaziantepÜniversitesi", "#TARGETTTO"]).`;
 
   const answeredLines = params.answers
     .filter((a) => a.value.trim().length > 0)
@@ -132,6 +156,7 @@ Kurallar:
 
   let promptText = `Paylaşım Türü: ${params.postType.name} (${params.postType.description})
 Tür Rehberi: ${params.postType.promptHint}
+Hedef Platformlar: ${activeServices.map((s) => getServiceMeta(s).label).join(", ")}
 ${params.locationName ? `Seçilen Konum: ${params.locationName}` : "Konum henüz seçilmedi; içeriğe göre uygun bir Gaziantep/kurum konumu öner."}
 ${params.authorNote ? `Ek Not: ${params.authorNote}` : ""}
 
@@ -139,18 +164,38 @@ Yetkilinin Verdiği Yanıtlar:
 ${answeredLines || "- Henüz detay girilmedi."}`;
 
   if (params.revisionInstruction && params.currentVariants) {
+    const existingSummary = activeServices
+      .map(
+        (svc) =>
+          `[${getServiceMeta(svc).label}]: ${params.currentVariants?.[svc]?.text || ""}`
+      )
+      .join("\n");
+
     promptText += `
 
 MEVCUT TASLAK METİNLER:
-[LinkedIn]: ${params.currentVariants.linkedin.text}
-[Instagram]: ${params.currentVariants.instagram.text}
-[X]: ${params.currentVariants.x.text}
+${existingSummary}
 
-YÖNETİCİ REVİZE TALEBİ (Bu talimatı eksiksiz uygula):
+YÖNETİCİ REVİZE TALEBİ (Bu talimatı tüm platform metinlerine eksiksiz uygula):
 "${params.revisionInstruction}"`;
   }
 
   const imageBlocks = await loadPhotoBlocks(params.photos);
+
+  const variantProperties: Record<string, unknown> = {};
+  for (const svc of activeServices) {
+    variantProperties[svc] = {
+      type: "object",
+      properties: {
+        text: { type: "string" },
+        hashtags: {
+          type: "array",
+          items: { type: "string" },
+        },
+      },
+      required: ["text", "hashtags"],
+    };
+  }
 
   const interaction = await ai.interactions.create({
     model,
@@ -176,47 +221,13 @@ YÖNETİCİ REVİZE TALEBİ (Bu talimatı eksiksiz uygula):
             type: "string",
             description: "Paylaşım için önerilen kurum veya mekan konumu",
           },
-          linkedin: {
+          variants: {
             type: "object",
-            properties: {
-              text: { type: "string" },
-              hashtags: {
-                type: "array",
-                items: { type: "string" },
-              },
-            },
-            required: ["text", "hashtags"],
-          },
-          instagram: {
-            type: "object",
-            properties: {
-              text: { type: "string" },
-              hashtags: {
-                type: "array",
-                items: { type: "string" },
-              },
-            },
-            required: ["text", "hashtags"],
-          },
-          x: {
-            type: "object",
-            properties: {
-              text: { type: "string" },
-              hashtags: {
-                type: "array",
-                items: { type: "string" },
-              },
-            },
-            required: ["text", "hashtags"],
+            properties: variantProperties,
+            required: activeServices,
           },
         },
-        required: [
-          "title",
-          "suggestedLocation",
-          "linkedin",
-          "instagram",
-          "x",
-        ],
+        required: ["title", "suggestedLocation", "variants"],
       },
     },
   });
@@ -224,35 +235,30 @@ YÖNETİCİ REVİZE TALEBİ (Bu talimatı eksiksiz uygula):
   const rawText = interaction.output_text || "{}";
   const parsed = JSON.parse(rawText);
 
-  const xNormalized = enforceXLimit(
-    String(parsed.x?.text || ""),
-    normalizeHashtags(parsed.x?.hashtags, 3)
-  );
+  const outVariants: PlatformVariants = { ...(params.currentVariants || {}) };
+  for (const svc of activeServices) {
+    const rawVar = parsed.variants?.[svc] || {};
+    outVariants[svc] = enforceCharLimit(
+      svc,
+      String(rawVar.text || ""),
+      normalizeHashtags(rawVar.hashtags, 10)
+    );
+  }
 
   return {
     title:
-      String(parsed.title || "").trim() ||
-      `${params.postType.name} Paylaşımı`,
+      String(parsed.title || "").trim() || `${params.postType.name} Paylaşımı`,
     suggestedLocation:
       params.locationName?.trim() ||
       String(parsed.suggestedLocation || "").trim() ||
       "Gaziantep Üniversitesi TARGET TTO",
-    variants: {
-      linkedin: {
-        text: String(parsed.linkedin?.text || "").trim(),
-        hashtags: normalizeHashtags(parsed.linkedin?.hashtags, 6),
-      },
-      instagram: {
-        text: String(parsed.instagram?.text || "").trim(),
-        hashtags: normalizeHashtags(parsed.instagram?.hashtags, 10),
-      },
-      x: xNormalized,
-    },
+    variants: outVariants,
     modelUsed: model,
   };
 }
 
 export function buildDemoPreview(params: GenerationInput): GenerationOutput {
+  const activeServices = getUniqueServices(params.services);
   const values = params.answers
     .map((a) => a.value.trim())
     .filter((v) => v.length > 0);
@@ -261,26 +267,20 @@ export function buildDemoPreview(params: GenerationInput): GenerationOutput {
   const third =
     values[2] ||
     "ortak Ar-Ge ve teknoloji transferi adımlarının güçlendirilmesi";
-  const fourth = values[3] ? ` ${values[3]} katılımıyla gerçekleştirilen süreçte,` : "";
+  const fourth = values[3]
+    ? ` ${values[3]} katılımıyla gerçekleştirilen süreçte,`
+    : "";
 
   const revSuffix = params.revisionInstruction
     ? `\n\n(${params.revisionInstruction.trim()} doğrultusunda güncellendi.)`
     : "";
 
-  const linkedinText = `Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi olarak, ${first} kapsamında önemli bir adımı hayata geçirdik.${fourth} ${second} odağında verimli değerlendirmelerde bulunduk.\n\nGerçekleştirilen çalışma sonucunda ${third} yönünde somut iş birliği adımları planlandı. Bölgesel inovasyon ve nitelikli bilgi transferi ekosistemimizi paydaşlarımızla birlikte büyütmeye devam ediyoruz.${revSuffix}`;
+  const outVariants: PlatformVariants = { ...(params.currentVariants || {}) };
 
-  const instagramText = `TARGET TTO olarak ${first} ile bir aradaydık.\n\n${second} çerçevesinde gerçekleştirdiğimiz buluşmada; ${third} üzerine verimli çıktılar elde ettik. Gaziantep Üniversitesi'nin bilimsel birikimini iş dünyası ve girişimcilik ekosistemiyle buluşturmayı sürdürüyoruz.${revSuffix}`;
-
-  const xRaw = `GAÜN TARGET TTO olarak ${first} kapsamında ${second} odağında bir araya geldik; ${third} doğrultusunda yeni adımları kararlaştırdık.`;
-  const xTags = ["#GAÜN", "#TARGETTTO", "#TeknolojiTransferi"];
-
-  return {
-    title: `${first.slice(0, 55)} — ${params.postType.name}`,
-    suggestedLocation:
-      params.locationName?.trim() || "Gaziantep Üniversitesi TARGET TTO",
-    variants: {
-      linkedin: {
-        text: linkedinText,
+  for (const svc of activeServices) {
+    if (svc === "linkedin") {
+      outVariants[svc] = {
+        text: `Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi olarak, ${first} kapsamında önemli bir adımı hayata geçirdik.${fourth} ${second} odağında verimli değerlendirmelerde bulunduk.\n\nGerçekleştirilen çalışma sonucunda ${third} yönünde somut iş birliği adımları planlandı. Bölgesel inovasyon ve nitelikli bilgi transferi ekosistemimizi paydaşlarımızla birlikte büyütmeye devam ediyoruz.${revSuffix}`,
         hashtags: [
           "#GaziantepÜniversitesi",
           "#TARGETTTO",
@@ -288,9 +288,10 @@ export function buildDemoPreview(params: GenerationInput): GenerationOutput {
           "#ÜniversiteSanayiİşBirliği",
           "#ArGe",
         ],
-      },
-      instagram: {
-        text: instagramText,
+      };
+    } else if (svc === "instagram") {
+      outVariants[svc] = {
+        text: `TARGET TTO olarak ${first} kapsamında bir aradaydık.\n\n${second} çerçevesinde gerçekleştirdiğimiz buluşmada; ${third} üzerine verimli çıktılar elde ettik. Gaziantep Üniversitesi'nin bilimsel birikimini sanayi ve girişimcilik ekosistemiyle buluşturmayı sürdürüyoruz.${revSuffix}`,
         hashtags: [
           "#GaziantepÜniversitesi",
           "#GAÜN",
@@ -300,9 +301,32 @@ export function buildDemoPreview(params: GenerationInput): GenerationOutput {
           "#ArGe",
           "#Gaziantep",
         ],
-      },
-      x: enforceXLimit(xRaw, xTags),
-    },
+      };
+    } else if (svc === "facebook") {
+      outVariants[svc] = {
+        text: `Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi olarak ${first} çerçevesinde bir araya geldik.${fourth} ${second} gündemiyle yürütülen görüşmelerde ${third} konusunda ortak adımlar kararlaştırıldı.${revSuffix}`,
+        hashtags: [
+          "#GaziantepÜniversitesi",
+          "#TARGETTTO",
+          "#TeknolojiTransferOfisi",
+          "#Gaziantep",
+        ],
+      };
+    } else {
+      const shortRaw = `GAÜN TARGET TTO olarak ${first} kapsamında ${second} odağında bir araya geldik; ${third} doğrultusunda yeni adımları kararlaştırdık.`;
+      outVariants[svc] = enforceCharLimit(svc, shortRaw, [
+        "#GAÜN",
+        "#TARGETTTO",
+        "#TeknolojiTransferi",
+      ]);
+    }
+  }
+
+  return {
+    title: `${first.slice(0, 55)} — ${params.postType.name}`,
+    suggestedLocation:
+      params.locationName?.trim() || "Gaziantep Üniversitesi TARGET TTO",
+    variants: outVariants,
     modelUsed: "demo-preview",
     isDemo: true,
   };

@@ -2,8 +2,9 @@ import type { NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { posts } from "@/db/schema";
-import { publishPostToPlatforms } from "@/lib/publisher";
-import type { PostRecord, PostStatus } from "@/lib/types";
+import { publishPostViaBuffer } from "@/lib/buffer";
+import { getSettingValue } from "@/lib/settings";
+import type { BufferShareMode, PostRecord, PostStatus } from "@/lib/types";
 
 function serializePost(row: typeof posts.$inferSelect): PostRecord {
   return {
@@ -21,8 +22,28 @@ export async function POST(
 ) {
   try {
     const { id } = await ctx.params;
-    const db = await getDb();
+    let requestedMode: BufferShareMode | null = null;
 
+    try {
+      const body = await request.json();
+      if (
+        body?.shareMode &&
+        ["shareNow", "addToQueue", "saveToDraft"].includes(body.shareMode)
+      ) {
+        requestedMode = body.shareMode as BufferShareMode;
+      }
+    } catch {
+      // Optional JSON body
+    }
+
+    const savedMode = (await getSettingValue("buffer_share_mode")).trim();
+    const shareMode: BufferShareMode =
+      requestedMode ||
+      (savedMode === "addToQueue" || savedMode === "saveToDraft"
+        ? savedMode
+        : "shareNow");
+
+    const db = await getDb();
     const [row] = await db
       .select()
       .from(posts)
@@ -36,10 +57,11 @@ export async function POST(
     const serialized = serializePost(row);
     const origin = request.nextUrl.origin;
 
-    const { results, allSucceeded } = await publishPostToPlatforms(
-      serialized,
-      origin
-    );
+    const { results, allSucceeded } = await publishPostViaBuffer({
+      post: serialized,
+      shareMode,
+      requestOrigin: origin,
+    });
 
     const nextStatus: PostStatus = allSucceeded ? "published" : "failed";
     const now = new Date();
@@ -68,7 +90,7 @@ export async function POST(
     const message =
       error instanceof Error
         ? error.message
-        : "Paylaşım yayınlanırken hata oluştu.";
+        : "Buffer üzerinden yayınlanırken hata oluştu.";
     return Response.json({ error: message }, { status: 500 });
   }
 }

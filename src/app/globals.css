@@ -1,12 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fafafa;
+  --background: #f8fafc;
   --surface: #ffffff;
-  --foreground: #18181b;
-  --muted: #71717a;
-  --border: #e4e4e7;
-  --accent: #18181b;
+  --foreground: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --accent: #14284b;
+  --accent-red: #d91e2a;
 }
 
 @theme inline {
@@ -31,7 +32,7 @@ body {
 
 /* Accessible focus outlines per Modern Web Guidance */
 :focus-visible {
-  outline: 2px solid #18181b;
+  outline: 2px solid #14284b;
   outline-offset: 2px;
 }
 
@@ -43,8 +44,8 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgb(9 9 11 / 0.38);
-  backdrop-filter: blur(2px);
+  background: rgb(15 23 42 / 0.42);
+  backdrop-filter: blur(3px);
 }
 
 /* Accessible tab selection indicator (shape + color, never color alone) */
@@ -56,7 +57,31 @@ dialog::backdrop {
   content: "";
   position: absolute;
   inset: auto 0 -1px;
-  border-block-end: 2px solid #18181b;
+  border-block-end: 2.5px solid #14284b;
+}
+
+/* Progressive enhancement for native <select> elements per Modern Web Guidance */
+@supports (appearance: base-select) {
+  select.brand-select,
+  select.brand-select::picker(select) {
+    appearance: base-select;
+  }
+  select.brand-select::picker(select) {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    padding: 0.375rem;
+    box-shadow: 0 12px 28px -6px rgb(15 23 42 / 0.14);
+  }
+  select.brand-select option {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    color: #0f172a;
+  }
+  select.brand-select option:hover {
+    background-color: #f1f5f9;
+  }
 }
 
 /* Non-intrusive form validation styling only after interaction */

@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { getDb, getDatabaseMode } from "@/db";
-import { appSettings, socialAccounts } from "@/db/schema";
+import { appSettings } from "@/db/schema";
 import { DEFAULT_ORG_PROFILE } from "@/db/seed-data";
-import type { SocialAccountRecord, SocialPlatform } from "@/lib/types";
+import type { BufferShareMode } from "@/lib/types";
 
 export function maskSecret(value: string): string {
   const trimmed = value.trim();
@@ -40,56 +40,6 @@ export async function getEffectiveGeminiKey(): Promise<{
   return { apiKey: "", source: "none" };
 }
 
-export async function getPublicSettingsPayload() {
-  const db = await getDb();
-  const allRows = await db.select().from(appSettings);
-  const map = new Map(allRows.map((r) => [r.key, r.value]));
-
-  const geminiInfo = await getEffectiveGeminiKey();
-  const accountsRaw = await db.select().from(socialAccounts);
-
-  const order: SocialPlatform[] = ["linkedin", "instagram", "x"];
-  const accounts: SocialAccountRecord[] = order
-    .map((platform) => accountsRaw.find((a) => a.platform === platform))
-    .filter((a): a is NonNullable<typeof a> => Boolean(a))
-    .map((a) => ({
-      id: a.id,
-      platform: a.platform,
-      displayName: a.displayName,
-      handle: a.handle,
-      connected: a.connected,
-      mode: a.mode,
-      webhookUrl: a.webhookUrl,
-      hasAccessToken: Boolean(a.accessToken.trim()),
-      lastTestedAt: a.lastTestedAt ? a.lastTestedAt.toISOString() : null,
-      updatedAt: a.updatedAt.toISOString(),
-    }));
-
-  const globalWebhookUrl =
-    map.get("global_webhook_url")?.trim() ||
-    process.env.SOCIAL_WEBHOOK_URL?.trim() ||
-    "";
-  const webhookSecret = map.get("webhook_secret")?.trim() || "";
-
-  return {
-    gemini: {
-      configured: Boolean(geminiInfo.apiKey),
-      source: geminiInfo.source,
-      maskedKey: maskSecret(geminiInfo.apiKey),
-      model: map.get("gemini_model") || "gemini-4-hydrogen",
-    },
-    webhook: {
-      globalWebhookUrl,
-      hasSecret: Boolean(webhookSecret),
-      maskedSecret: maskSecret(webhookSecret),
-    },
-    organizationProfile:
-      map.get("organization_profile") || DEFAULT_ORG_PROFILE,
-    database: getDatabaseMode(),
-    accounts,
-  };
-}
-
 export async function upsertSetting(key: string, value: string) {
   const db = await getDb();
   await db
@@ -106,4 +56,46 @@ export async function upsertSetting(key: string, value: string) {
         updatedAt: new Date(),
       },
     });
+}
+
+export async function getPublicSettingsPayload() {
+  const { fetchLiveBufferChannels, getEffectiveBufferKey } = await import(
+    "@/lib/buffer"
+  );
+
+  const db = await getDb();
+  const allRows = await db.select().from(appSettings);
+  const map = new Map(allRows.map((r) => [r.key, r.value]));
+
+  const geminiInfo = await getEffectiveGeminiKey();
+  const bufferKeyInfo = await getEffectiveBufferKey();
+  const bufferLive = await fetchLiveBufferChannels(bufferKeyInfo.apiKey);
+
+  const rawShareMode = map.get("buffer_share_mode") || "shareNow";
+  const defaultShareMode: BufferShareMode =
+    rawShareMode === "addToQueue" || rawShareMode === "saveToDraft"
+      ? rawShareMode
+      : "shareNow";
+
+  return {
+    gemini: {
+      configured: Boolean(geminiInfo.apiKey),
+      source: geminiInfo.source,
+      maskedKey: maskSecret(geminiInfo.apiKey),
+      model: map.get("gemini_model") || "gemini-4-hydrogen",
+    },
+    buffer: {
+      configured: Boolean(bufferKeyInfo.apiKey),
+      source: bufferKeyInfo.source,
+      maskedKey: maskSecret(bufferKeyInfo.apiKey),
+      accountEmail: bufferLive.accountEmail,
+      organizationName: bufferLive.organizationName,
+      channels: bufferLive.channels,
+      error: bufferLive.error || null,
+      defaultShareMode,
+    },
+    organizationProfile:
+      map.get("organization_profile") || DEFAULT_ORG_PROFILE,
+    database: getDatabaseMode(),
+  };
 }

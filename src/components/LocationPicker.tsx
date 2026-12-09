@@ -31,7 +31,6 @@ export function LocationPicker({
       return;
     }
 
-    // Skip network search if exact match to a preset
     if (
       GAZIANTEP_PRESET_LOCATIONS.some(
         (p) => p.name.toLowerCase() === q.toLowerCase()
@@ -61,14 +60,14 @@ export function LocationPicker({
     <div className="space-y-2.5">
       <label
         htmlFor={inputId}
-        className="block text-xs font-medium text-zinc-700"
+        className="block text-xs font-medium text-slate-700"
       >
         Konum Seçimi
       </label>
 
       <div className="relative">
         <MapPin
-          className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+          className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
           aria-hidden="true"
         />
         <input
@@ -83,14 +82,14 @@ export function LocationPicker({
             setShowSuggestions(true);
           }}
           placeholder="Kurum veya mekan ara / yaz (Örn: Gaziantep Teknopark)"
-          className="w-full min-h-10 rounded-lg border border-zinc-200 bg-white pl-9 pr-8 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 transition-colors"
+          className="w-full min-h-10 rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#14284B] transition-colors shadow-2xs"
         />
         {locationName && (
           <button
             type="button"
             onClick={() => onChange({ name: "", lat: null, lng: null })}
             aria-label="Konumu temizle"
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 p-1"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"
           >
             <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -99,7 +98,7 @@ export function LocationPicker({
         {showSuggestions && searchResults.length > 0 && (
           <ul
             aria-label="Konum önerileri"
-            className="absolute z-20 left-0 right-0 mt-1 rounded-lg border border-zinc-200 bg-white shadow-lg py-1 max-h-52 overflow-y-auto"
+            className="absolute z-30 left-0 right-0 mt-1.5 rounded-xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 p-1.5 max-h-52 overflow-y-auto"
           >
             {searchResults.map((item) => (
               <li key={`${item.name}-${item.lat}`}>
@@ -110,10 +109,10 @@ export function LocationPicker({
                     onChange(item);
                     setShowSuggestions(false);
                   }}
-                  className="w-full text-left px-3 py-2 text-xs text-zinc-700 hover:bg-zinc-50 flex items-center gap-2"
+                  className="w-full text-left rounded-lg px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2"
                 >
                   <Search
-                    className="w-3.5 h-3.5 text-zinc-400 shrink-0"
+                    className="w-3.5 h-3.5 text-slate-400 shrink-0"
                     aria-hidden="true"
                   />
                   <span className="truncate">{item.name}</span>
@@ -125,7 +124,7 @@ export function LocationPicker({
       </div>
 
       {searching && (
-        <p className="text-[11px] text-zinc-400" role="status">
+        <p className="text-[11px] text-slate-400" role="status">
           Konumlar aranıyor…
         </p>
       )}
@@ -144,10 +143,10 @@ export function LocationPicker({
                   lng: preset.lng,
                 })
               }
-              className={`px-2.5 py-1 rounded-md text-xs transition-colors border ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors border ${
                 active
-                  ? "bg-zinc-900 text-white border-zinc-900"
-                  : "bg-white text-zinc-600 border-zinc-200 hover:border-zinc-300 hover:text-zinc-900"
+                  ? "bg-[#14284B] text-white border-[#14284B]"
+                  : "bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900"
               }`}
             >
               {preset.name}

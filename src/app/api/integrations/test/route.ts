@@ -1,5 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
+import { fetchLiveBufferChannels } from "@/lib/buffer";
 import { getEffectiveGeminiKey, getSettingValue } from "@/lib/settings";
+import { getServiceMeta } from "@/lib/types";
 
 export async function POST(request: Request) {
   try {
@@ -34,49 +36,34 @@ export async function POST(request: Request) {
       });
     }
 
-    if (target === "webhook") {
-      const webhookUrl =
-        String(body.webhookUrl || "").trim() ||
-        (await getSettingValue("global_webhook_url")).trim();
+    if (target === "buffer") {
+      const candidateKey = String(body.apiKey || "").trim();
+      const state = await fetchLiveBufferChannels(candidateKey || undefined);
 
-      if (!webhookUrl) {
+      if (!state.configured) {
         return Response.json(
-          { error: "Test edilecek Webhook URL adresi girilmedi." },
+          { error: "Test edilecek Buffer API anahtarı bulunamadı." },
           { status: 400 }
         );
       }
 
-      const secret = (await getSettingValue("webhook_secret")).trim();
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (secret) {
-        headers["X-Target-Webhook-Secret"] = secret;
+      if (state.error) {
+        return Response.json({ error: state.error }, { status: 400 });
       }
 
-      const res = await fetch(webhookUrl, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          event: "target_tto.webhook.test",
-          timestamp: new Date().toISOString(),
-          organization: "Gaziantep Üniversitesi TARGET TTO",
-          sample: true,
-        }),
-      });
-
-      if (!res.ok) {
-        return Response.json(
-          {
-            error: `Webhook uç noktası HTTP ${res.status} döndürdü.`,
-          },
-          { status: 400 }
-        );
-      }
+      const summary =
+        state.channels.length > 0
+          ? state.channels
+              .map(
+                (c) => `${c.displayName} (${getServiceMeta(c.service).label})`
+              )
+              .join(", ")
+          : "Henüz bağlı kanal yok";
 
       return Response.json({
         ok: true,
-        message: "Webhook bağlantısı başarıyla doğrulandı (HTTP 200).",
+        channels: state.channels,
+        message: `Buffer bağlantısı başarılı (${state.channels.length} kanal aktif: ${summary}).`,
       });
     }
 

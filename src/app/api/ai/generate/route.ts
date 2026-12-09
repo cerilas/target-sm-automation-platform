@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { postTypes } from "@/db/schema";
+import { fetchLiveBufferChannels } from "@/lib/buffer";
 import { buildDemoPreview, generateWithGemini } from "@/lib/gemini";
 import type {
   PlatformVariants,
@@ -28,6 +29,17 @@ export async function POST(request: Request) {
       );
     }
 
+    let services: string[] = Array.isArray(body.services)
+      ? body.services.map(String)
+      : [];
+
+    if (services.length === 0) {
+      const liveBuffer = await fetchLiveBufferChannels();
+      services = liveBuffer.channels
+        .filter((c) => c.enabled)
+        .map((c) => c.service);
+    }
+
     const answers: PostAnswer[] = Array.isArray(body.answers)
       ? body.answers
       : [];
@@ -48,6 +60,7 @@ export async function POST(request: Request) {
         postType,
         answers,
         photos,
+        services,
         locationName,
         authorNote,
         revisionInstruction,
@@ -60,6 +73,7 @@ export async function POST(request: Request) {
       postType,
       answers,
       photos,
+      services,
       locationName,
       authorNote,
       revisionInstruction,
