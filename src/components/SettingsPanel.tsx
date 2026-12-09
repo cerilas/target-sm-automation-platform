@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import {
+  Building2,
   CheckCircle2,
-  Database,
   ExternalLink,
   Eye,
   EyeOff,
@@ -78,7 +78,6 @@ export function SettingsPanel() {
   const [bufferApiKey, setBufferApiKey] = useState("");
   const [showBufferKey, setShowBufferKey] = useState(false);
   const [maskedBufferKey, setMaskedBufferKey] = useState("");
-  const [bufferSource, setBufferSource] = useState("none");
   const [bufferEmail, setBufferEmail] = useState<string | null>(null);
   const [bufferError, setBufferError] = useState<string | null>(null);
   const [bufferChannels, setBufferChannels] = useState<BufferChannelRecord[]>(
@@ -92,7 +91,6 @@ export function SettingsPanel() {
   const [geminiApiKey, setGeminiApiKey] = useState("");
   const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [maskedGeminiKey, setMaskedGeminiKey] = useState("");
-  const [geminiSource, setGeminiSource] = useState<string>("none");
   const [geminiModel, setGeminiModel] = useState("gemini-4-hydrogen");
   const [availableModels, setAvailableModels] =
     useState<ModelOption[]>(DEFAULT_MODELS);
@@ -101,12 +99,8 @@ export function SettingsPanel() {
   );
   const [refreshingModels, setRefreshingModels] = useState(false);
 
-  // Org & DB
+  // Corporate Voice
   const [organizationProfile, setOrganizationProfile] = useState("");
-  const [dbStatus, setDbStatus] = useState<{
-    driver: "postgres" | "pglite";
-    hasExternalUrl: boolean;
-  }>({ driver: "pglite", hasExternalUrl: false });
 
   const [testingTarget, setTestingTarget] = useState<
     "gemini" | "buffer" | null
@@ -120,35 +114,25 @@ export function SettingsPanel() {
     const gemini = data.gemini as
       | {
           maskedKey?: string;
-          source?: string;
           model?: string;
         }
       | undefined;
     const buffer = data.buffer as
       | {
           maskedKey?: string;
-          source?: string;
           accountEmail?: string | null;
           channels?: BufferChannelRecord[];
           error?: string | null;
           defaultShareMode?: BufferShareMode;
         }
       | undefined;
-    const database = data.database as
-      | {
-          driver: "postgres" | "pglite";
-          hasExternalUrl: boolean;
-        }
-      | undefined;
 
     if (gemini) {
       setMaskedGeminiKey(gemini.maskedKey || "");
-      setGeminiSource(gemini.source || "none");
       setGeminiModel(gemini.model || "gemini-4-hydrogen");
     }
     if (buffer) {
       setMaskedBufferKey(buffer.maskedKey || "");
-      setBufferSource(buffer.source || "none");
       setBufferEmail(buffer.accountEmail || null);
       setBufferError(buffer.error || null);
       setBufferChannels(Array.isArray(buffer.channels) ? buffer.channels : []);
@@ -156,9 +140,6 @@ export function SettingsPanel() {
     }
     if (typeof data.organizationProfile === "string") {
       setOrganizationProfile(data.organizationProfile);
-    }
-    if (database) {
-      setDbStatus(database);
     }
   };
 
@@ -552,8 +533,7 @@ export function SettingsPanel() {
               Sosyal Medya Bağlantı Anahtarı{" "}
               {maskedBufferKey && (
                 <span className="text-slate-400 font-normal">
-                  ({maskedBufferKey} ·{" "}
-                  {bufferSource === "env" ? ".env" : "Kayıtlı"})
+                  ({maskedBufferKey})
                 </span>
               )}
             </label>
@@ -649,10 +629,7 @@ export function SettingsPanel() {
           {maskedGeminiKey ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                Aktif ({maskedGeminiKey} ·{" "}
-                {geminiSource === "env" ? ".env" : "Kayıtlı"})
-              </span>
+              <span>Aktif ({maskedGeminiKey})</span>
             </span>
           ) : (
             <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full font-medium">
@@ -767,37 +744,21 @@ export function SettingsPanel() {
         </div>
       </section>
 
-      {/* 3. Database & Corporate Voice Profile */}
+      {/* 3. Corporate Voice Profile */}
       <section className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#14284B]/8 text-[#14284B]">
-              <Database className="w-4 h-4" aria-hidden="true" />
-            </span>
-            <h2 className="text-sm sm:text-base font-semibold text-slate-900">
-              Veritabanı &amp; Kurumsal Kimlik Rehberi
-            </h2>
-          </div>
-
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${
-              dbStatus.hasExternalUrl
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-slate-100 border-slate-200 text-slate-700"
-            }`}
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                dbStatus.hasExternalUrl ? "bg-emerald-600" : "bg-slate-500"
-              }`}
-              aria-hidden="true"
-            />
-            <span>
-              {dbStatus.hasExternalUrl
-                ? "Harici Veritabanı Aktif"
-                : "Yerel Veritabanı Aktif"}
-            </span>
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#14284B]/8 text-[#14284B]">
+            <Building2 className="w-4 h-4" aria-hidden="true" />
           </span>
+          <div>
+            <h2 className="text-sm sm:text-base font-semibold text-slate-900">
+              Kurumsal Kimlik ve Üslup Rehberi
+            </h2>
+            <p className="text-xs text-slate-500">
+              Paylaşım metinleri oluşturulurken esas alınacak kurumsal dil ve
+              iletişim ilkeleri.
+            </p>
+          </div>
         </div>
 
         <div>
