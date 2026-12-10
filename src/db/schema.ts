@@ -89,3 +89,16 @@ export const uploadedMedia = pgTable("uploaded_media", {
     .notNull()
     .defaultNow(),
 });
+
+export const users = pgTable("users", {
+  id: text("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  displayName: text("display_name").notNull(),
+  role: text("role").notNull().default("admin"),
+  passwordHash: text("password_hash").notNull(),
+  active: boolean("active").notNull().default(true),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

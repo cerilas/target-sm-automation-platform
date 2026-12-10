@@ -2,14 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { CheckCircle2, PenSquare } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { CheckCircle2, LogOut, PenSquare } from "lucide-react";
 
 export function TopNav() {
   const pathname = usePathname();
+  const router = useRouter();
+  const isLoginPage = pathname === "/login";
   const [pendingCount, setPendingCount] = useState<number>(0);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
+    if (isLoginPage) return;
+
     let active = true;
     const refreshPending = () => {
       fetch("/api/posts?status=pending_approval")
@@ -28,7 +33,22 @@ export function TopNav() {
       active = false;
       window.removeEventListener("target-posts-updated", refreshPending);
     };
-  }, [pathname]);
+  }, [pathname, isLoginPage]);
+
+  if (isLoginPage) {
+    return null;
+  }
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.replace("/login");
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   const navItems = [
     {
@@ -63,40 +83,54 @@ export function TopNav() {
           />
         </Link>
 
-        <nav aria-label="Ana menü">
-          <ul className="flex items-center gap-1 sm:gap-1.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    aria-current={item.active ? "page" : undefined}
-                    className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
-                      item.active
-                        ? "bg-[#14284B] text-white shadow-2xs"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/90"
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
-                    {item.badge !== undefined && (
-                      <span
-                        className={`ml-0.5 inline-flex items-center justify-center min-w-4 h-4 px-1.5 rounded-full text-[11px] font-semibold ${
-                          item.active
-                            ? "bg-white text-[#14284B]"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        <div className="flex items-center gap-1 sm:gap-2">
+          <nav aria-label="Ana menü">
+            <ul className="flex items-center gap-1 sm:gap-1.5">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={item.active ? "page" : undefined}
+                      className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all ${
+                        item.active
+                          ? "bg-[#14284B] text-white shadow-2xs"
+                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/90"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{item.label}</span>
+                      {item.badge !== undefined && (
+                        <span
+                          className={`ml-0.5 inline-flex items-center justify-center min-w-4 h-4 px-1.5 rounded-full text-[11px] font-semibold ${
+                            item.active
+                              ? "bg-white text-[#14284B]"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          <button
+            type="button"
+            disabled={loggingOut}
+            onClick={handleLogout}
+            aria-label="Çıkış Yap"
+            title="Çıkış Yap"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-red-700 hover:bg-red-50 transition-colors cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Çıkış</span>
+          </button>
+        </div>
       </div>
     </header>
   );

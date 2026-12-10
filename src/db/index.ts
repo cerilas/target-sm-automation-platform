@@ -83,6 +83,17 @@ CREATE TABLE IF NOT EXISTS uploaded_media (
   base64_data TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'admin',
+  password_hash TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 `;
 
 async function seedDefaults(db: AppDatabase) {
@@ -126,6 +137,26 @@ async function seedDefaults(db: AppDatabase) {
       { key: "webhook_secret", value: "" },
     ])
     .onConflictDoNothing();
+
+  // Seed default single administrator account (extensible users table for future roles)
+  const [{ value: userCount }] = await db
+    .select({ value: count() })
+    .from(schema.users);
+
+  if (userCount === 0) {
+    await db
+      .insert(schema.users)
+      .values({
+        id: "user_admin_1",
+        username: "admin",
+        displayName: "TARGET TTO Yönetici",
+        role: "admin",
+        passwordHash:
+          "scrypt$9f4b2c71e8a34d50b6c17e29a4f83d12$4be8da7f4ec80c4b6f02e9e067e51937427c6429b01aba0bbb87cb7d0837658320ee54586c90100fce3dc6ba5e9c4bca650ee2b52652c9f6bc2eb1cf6ea98ffa",
+        active: true,
+      })
+      .onConflictDoNothing();
+  }
 }
 
 async function initDatabase(): Promise<AppDatabase> {
