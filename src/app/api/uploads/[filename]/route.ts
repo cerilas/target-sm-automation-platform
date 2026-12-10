@@ -1,6 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { connection, type NextRequest } from "next/server";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { uploadedMedia } from "@/db/schema";
 
 const MIME_BY_EXT: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -22,21 +25,43 @@ export async function GET(
     return new Response("Geçersiz dosya adı", { status: 400 });
   }
 
+  const ext = path.extname(safeName).toLowerCase();
+  const fallbackMime = MIME_BY_EXT[ext] || "application/octet-stream";
   const filePath = path.join(process.cwd(), "uploads", safeName);
 
   try {
     const data = await fs.readFile(filePath);
-    const ext = path.extname(safeName).toLowerCase();
-    const contentType = MIME_BY_EXT[ext] || "application/octet-stream";
-
     return new Response(data, {
       status: 200,
       headers: {
-        "Content-Type": contentType,
+        "Content-Type": fallbackMime,
         "Cache-Control": "public, max-age=31536000, immutable",
       },
     });
   } catch {
-    return new Response("Görsel bulunamadı", { status: 404 });
+    // Fallback to PostgreSQL durable storage (e.g. after Railway container redeploy)
+    try {
+      const db = await getDb();
+      const [row] = await db
+        .select()
+        .from(uploadedMedia)
+        .where(eq(uploadedMedia.filename, safeName))
+        .limit(1);
+
+      if (!row) {
+        return new Response("Görsel bulunamadı", { status: 404 });
+      }
+
+      const buffer = Buffer.from(row.base64Data, "base64");
+      return new Response(buffer, {
+        status: 200,
+        headers: {
+          "Content-Type": row.mimeType || fallbackMime,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    } catch {
+      return new Response("Görsel bulunamadı", { status: 404 });
+    }
   }
 }

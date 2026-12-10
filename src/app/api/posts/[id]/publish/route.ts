@@ -55,7 +55,14 @@ export async function POST(
     }
 
     const serialized = serializePost(row);
-    const origin = request.nextUrl.origin;
+    const forwardedHost =
+      request.headers.get("x-forwarded-host") || request.headers.get("host");
+    const forwardedProto =
+      request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+      "https";
+    const origin = forwardedHost
+      ? `${forwardedProto}://${forwardedHost.split(",")[0].trim()}`
+      : request.nextUrl.origin;
 
     const { results, allSucceeded } = await publishPostViaBuffer({
       post: serialized,

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
+import { SlidersHorizontal } from "lucide-react";
 import "./globals.css";
 import { TopNav } from "@/components/TopNav";
 
@@ -45,7 +47,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>
               <span>Gaziantep Üniversitesi · Teknoloji Transfer Ofisi</span>
             </div>
-            <span>Kurumsal Sosyal Medya Kolaylaştırıcı &amp; Otomasyon</span>
+            <Link
+              href="/settings"
+              className="inline-flex items-center gap-1.5 text-slate-500 hover:text-[#14284B] font-medium transition-colors"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Bağlantılar &amp; Ayarlar</span>
+            </Link>
           </div>
         </footer>
       </body>

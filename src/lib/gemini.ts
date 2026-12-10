@@ -1,6 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { eq } from "drizzle-orm";
 import { GoogleGenAI } from "@google/genai";
+import { getDb } from "@/db";
+import { uploadedMedia } from "@/db/schema";
 import { getEffectiveGeminiKey, getSettingValue } from "@/lib/settings";
 import { DEFAULT_ORG_PROFILE } from "@/db/seed-data";
 import {
@@ -97,8 +100,8 @@ async function loadPhotoBlocks(photos: UploadedPhoto[]) {
   const uploadsDir = path.join(process.cwd(), "uploads");
 
   for (const photo of photos.slice(0, 4)) {
+    const safeFilename = path.basename(photo.filename);
     try {
-      const safeFilename = path.basename(photo.filename);
       const fileBuffer = await fs.readFile(path.join(uploadsDir, safeFilename));
       blocks.push({
         type: "image",
@@ -106,7 +109,23 @@ async function loadPhotoBlocks(photos: UploadedPhoto[]) {
         mime_type: photo.mimeType || "image/jpeg",
       });
     } catch {
-      // Skip unreadable local image gracefully
+      try {
+        const db = await getDb();
+        const [row] = await db
+          .select()
+          .from(uploadedMedia)
+          .where(eq(uploadedMedia.filename, safeFilename))
+          .limit(1);
+        if (row) {
+          blocks.push({
+            type: "image",
+            data: row.base64Data,
+            mime_type: row.mimeType || photo.mimeType || "image/jpeg",
+          });
+        }
+      } catch {
+        // Skip unreadable image gracefully
+      }
     }
   }
 

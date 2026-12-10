@@ -1,6 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import { getDb } from "@/db";
+import { uploadedMedia } from "@/db/schema";
 import type { UploadedPhoto } from "@/lib/types";
 
 const ALLOWED_TYPES = new Set([
@@ -32,8 +34,9 @@ export async function POST(request: Request) {
     }
 
     const uploadsDir = path.join(process.cwd(), "uploads");
-    await fs.mkdir(uploadsDir, { recursive: true });
+    await fs.mkdir(uploadsDir, { recursive: true }).catch(() => {});
 
+    const db = await getDb();
     const uploaded: UploadedPhoto[] = [];
 
     for (const entry of files) {
@@ -60,7 +63,18 @@ export async function POST(request: Request) {
       const filename = `${id}${ext}`;
       const buffer = Buffer.from(await entry.arrayBuffer());
 
-      await fs.writeFile(path.join(uploadsDir, filename), buffer);
+      // Persist in PostgreSQL so container redeployments on Railway never lose images
+      await db.insert(uploadedMedia).values({
+        filename,
+        originalName: entry.name,
+        mimeType: entry.type,
+        base64Data: buffer.toString("base64"),
+      });
+
+      // Also write local disk cache for fast reads
+      await fs
+        .writeFile(path.join(uploadsDir, filename), buffer)
+        .catch(() => {});
 
       uploaded.push({
         id,
@@ -75,7 +89,9 @@ export async function POST(request: Request) {
     return Response.json({ photos: uploaded });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Fotoğraf yüklenirken hata oluştu.";
+      error instanceof Error
+        ? error.message
+        : "Fotoğraf yüklenirken hata oluştu.";
     return Response.json({ error: message }, { status: 500 });
   }
 }

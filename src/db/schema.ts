@@ -79,3 +79,13 @@ export const appSettings = pgTable("app_settings", {
     .notNull()
     .defaultNow(),
 });
+
+export const uploadedMedia = pgTable("uploaded_media", {
+  filename: text("filename").primaryKey(),
+  originalName: text("original_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  base64Data: text("base64_data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

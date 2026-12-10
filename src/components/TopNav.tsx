@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CheckCircle2, PenSquare, SlidersHorizontal } from "lucide-react";
+import { CheckCircle2, PenSquare } from "lucide-react";
 
 export function TopNav() {
   const pathname = usePathname();
@@ -43,12 +43,6 @@ export function TopNav() {
       icon: CheckCircle2,
       active: pathname.startsWith("/posts"),
       badge: pendingCount > 0 ? pendingCount : undefined,
-    },
-    {
-      href: "/settings",
-      label: "Bağlantılar & Ayarlar",
-      icon: SlidersHorizontal,
-      active: pathname.startsWith("/settings"),
     },
   ];
 
