@@ -1,7 +1,7 @@
 import { loadImageElement, uploadBlobAsPhoto } from "@/lib/image-tools";
 import type { PlatformCropInfo, UploadedPhoto } from "@/lib/types";
 
-export type PosterTheme = "navy" | "light" | "slate";
+export type PosterTemplateId = "editorial" | "executive" | "split" | "spotlight";
 
 export interface BrandFrameOptions {
   headline: string;
@@ -14,7 +14,7 @@ export interface PosterRenderOptions {
   headline: string;
   body: string;
   footerNote?: string;
-  theme: PosterTheme;
+  template: PosterTemplateId;
   width: number;
   height: number;
 }
@@ -69,6 +69,45 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+async function drawTargetLogo(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  logoHeight: number,
+  withWhitePill: boolean
+) {
+  try {
+    const logo = await loadImageElement("/target-logo.png");
+    const logoW = Math.round(
+      (logo.naturalWidth / Math.max(1, logo.naturalHeight)) * logoHeight
+    );
+
+    if (withWhitePill) {
+      const pillPadX = Math.round(logoHeight * 0.44);
+      const pillPadY = Math.round(logoHeight * 0.28);
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+      ctx.shadowColor = "rgba(15, 23, 42, 0.16)";
+      ctx.shadowBlur = 14;
+      drawRoundedRect(
+        ctx,
+        x,
+        y,
+        logoW + pillPadX * 2,
+        logoHeight + pillPadY * 2,
+        Math.round(logoHeight * 0.34)
+      );
+      ctx.fill();
+      ctx.restore();
+      ctx.drawImage(logo, x + pillPadX, y + pillPadY, logoW, logoHeight);
+    } else {
+      ctx.drawImage(logo, x, y, logoW, logoHeight);
+    }
+  } catch {
+    // Graceful skip if logo fails to load
+  }
+}
+
 export async function applyBrandFrameToCanvas(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -77,7 +116,6 @@ export async function applyBrandFrameToCanvas(
 ) {
   const pad = Math.round(width * 0.045);
 
-  // 1. Bottom corporate gradient overlay
   const gradHeight = Math.round(height * 0.42);
   const grad = ctx.createLinearGradient(0, height - gradHeight, 0, height);
   grad.addColorStop(0, "rgba(15, 29, 54, 0)");
@@ -86,41 +124,21 @@ export async function applyBrandFrameToCanvas(
   ctx.fillStyle = grad;
   ctx.fillRect(0, height - gradHeight, width, gradHeight);
 
-  // 2. Top-left frosted TARGET logo pill
-  try {
-    const logo = await loadImageElement("/target-logo.png");
-    const logoH = Math.round(Math.min(width, height) * 0.052);
-    const logoW = Math.round((logo.naturalWidth / Math.max(1, logo.naturalHeight)) * logoH);
-    const pillPadX = Math.round(logoH * 0.45);
-    const pillPadY = Math.round(logoH * 0.28);
+  await drawTargetLogo(
+    ctx,
+    pad,
+    pad,
+    Math.round(Math.min(width, height) * 0.052),
+    true
+  );
 
-    ctx.save();
-    ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
-    ctx.shadowColor = "rgba(15, 23, 42, 0.18)";
-    ctx.shadowBlur = 16;
-    drawRoundedRect(
-      ctx,
-      pad,
-      pad,
-      logoW + pillPadX * 2,
-      logoH + pillPadY * 2,
-      Math.round(logoH * 0.35)
-    );
-    ctx.fill();
-    ctx.restore();
-
-    ctx.drawImage(logo, pad + pillPadX, pad + pillPadY, logoW, logoH);
-  } catch {
-    // Graceful skip if logo fails to load
-  }
-
-  // 3. Category badge (if provided) + Red accent bar + Headline + Subline
   const textMaxW = width - pad * 2;
   const subSize = Math.max(18, Math.round(width * 0.022));
   const headSize = Math.max(26, Math.round(width * 0.036));
 
   ctx.font = `700 ${headSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  const headlineText = opts.headline.trim() || "Gaziantep Üniversitesi TARGET TTO";
+  const headlineText =
+    opts.headline.trim() || "Gaziantep Üniversitesi TARGET TTO";
   const headLines = wrapLines(ctx, headlineText, textMaxW, 2);
 
   const sublineText = (opts.subline || "").trim();
@@ -131,9 +149,15 @@ export async function applyBrandFrameToCanvas(
 
   let cursorY = height - pad - blockH;
 
-  // Signature TARGET red accent bar
   ctx.fillStyle = "#E30613";
-  drawRoundedRect(ctx, pad, cursorY - Math.round(headSize * 0.48), Math.round(width * 0.08), Math.max(4, Math.round(width * 0.005)), 3);
+  drawRoundedRect(
+    ctx,
+    pad,
+    cursorY - Math.round(headSize * 0.48),
+    Math.round(width * 0.08),
+    Math.max(4, Math.round(width * 0.005)),
+    3
+  );
   ctx.fill();
 
   if (opts.category?.trim()) {
@@ -147,7 +171,6 @@ export async function applyBrandFrameToCanvas(
     );
   }
 
-  // Draw headline
   ctx.font = `700 ${headSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
   ctx.fillStyle = "#FFFFFF";
   for (const line of headLines) {
@@ -155,7 +178,6 @@ export async function applyBrandFrameToCanvas(
     cursorY += lineH;
   }
 
-  // Draw subline
   if (hasSub) {
     ctx.font = `500 ${subSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
     ctx.fillStyle = "rgba(226, 232, 240, 0.92)";
@@ -166,7 +188,7 @@ export async function applyBrandFrameToCanvas(
 export async function renderPosterBlob(
   opts: PosterRenderOptions
 ): Promise<Blob> {
-  const { width, height, theme } = opts;
+  const { width, height, template } = opts;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -175,120 +197,337 @@ export async function renderPosterBlob(
     throw new Error("Afiş tuvali oluşturulamadı.");
   }
 
-  const isNavy = theme === "navy";
-  const isSlate = theme === "slate";
-
-  // Background gradient
-  const bgGrad = ctx.createLinearGradient(0, 0, width, height);
-  if (isNavy) {
-    bgGrad.addColorStop(0, "#0E1D38");
-    bgGrad.addColorStop(1, "#183361");
-  } else if (isSlate) {
-    bgGrad.addColorStop(0, "#18181B");
-    bgGrad.addColorStop(1, "#27272A");
-  } else {
-    bgGrad.addColorStop(0, "#FFFFFF");
-    bgGrad.addColorStop(1, "#F1F5F9");
-  }
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  // Subtle geometric corner accents
-  ctx.save();
-  ctx.fillStyle = isNavy || isSlate ? "rgba(255,255,255,0.035)" : "rgba(20,40,75,0.04)";
-  ctx.beginPath();
-  ctx.arc(width * 0.92, height * 0.12, Math.min(width, height) * 0.34, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(width * 0.08, height * 0.92, Math.min(width, height) * 0.25, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Top red brand stripe
-  ctx.fillStyle = "#E30613";
-  ctx.fillRect(0, 0, width, Math.max(8, Math.round(height * 0.01)));
-
+  const fontStack =
+    '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   const pad = Math.round(width * 0.075);
-
-  // Logo header
-  try {
-    const logo = await loadImageElement("/target-logo.png");
-    const logoH = Math.round(Math.min(width, height) * 0.068);
-    const logoW = Math.round((logo.naturalWidth / Math.max(1, logo.naturalHeight)) * logoH);
-
-    if (isNavy || isSlate) {
-      const pillPadX = Math.round(logoH * 0.45);
-      const pillPadY = Math.round(logoH * 0.28);
-      ctx.fillStyle = "#FFFFFF";
-      drawRoundedRect(ctx, pad, pad, logoW + pillPadX * 2, logoH + pillPadY * 2, 14);
-      ctx.fill();
-      ctx.drawImage(logo, pad + pillPadX, pad + pillPadY, logoW, logoH);
-    } else {
-      ctx.drawImage(logo, pad, pad, logoW, logoH);
-    }
-  } catch {
-    // ignore logo load issues
-  }
-
-  // Category pill
-  const catY = Math.round(height * 0.25);
-  const catSize = Math.max(18, Math.round(width * 0.02));
-  ctx.font = `700 ${catSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  const catText = (opts.category || "KURUMSAL DUYURU").toLocaleUpperCase("tr-TR");
-  const catMetrics = ctx.measureText(catText);
-  const pillW = Math.min(width - pad * 2, catMetrics.width + catSize * 1.6);
-  const pillH = Math.round(catSize * 2.1);
-
-  ctx.fillStyle = isNavy || isSlate ? "rgba(227, 6, 19, 0.92)" : "#14284B";
-  drawRoundedRect(ctx, pad, catY, pillW, pillH, 10);
-  ctx.fill();
-
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillText(catText, pad + Math.round(catSize * 0.8), catY + Math.round(catSize * 1.38));
-
-  // Main Headline
-  const headSize = Math.max(36, Math.round(width * 0.048));
-  const headLineH = Math.round(headSize * 1.24);
-  ctx.font = `800 ${headSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  ctx.fillStyle = isNavy || isSlate ? "#FFFFFF" : "#0F172A";
-
-  const maxTextW = width - pad * 2;
-  const headLines = wrapLines(ctx, opts.headline || "TARGET TTO Duyurusu", maxTextW, 4);
-  let cursorY = catY + pillH + Math.round(headSize * 1.15);
-
-  for (const line of headLines) {
-    ctx.fillText(line, pad, cursorY);
-    cursorY += headLineH;
-  }
-
-  // Accent divider
-  cursorY += Math.round(headSize * 0.2);
-  ctx.fillStyle = "#E30613";
-  drawRoundedRect(ctx, pad, cursorY, Math.round(width * 0.12), 6, 3);
-  ctx.fill();
-  cursorY += Math.round(headSize * 0.9);
-
-  // Body summary
-  if (opts.body.trim()) {
-    const bodySize = Math.max(22, Math.round(width * 0.026));
-    const bodyLineH = Math.round(bodySize * 1.42);
-    ctx.font = `400 ${bodySize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillStyle = isNavy || isSlate ? "rgba(226, 232, 240, 0.92)" : "#334155";
-
-    const bodyLines = wrapLines(ctx, opts.body.trim(), maxTextW, 5);
-    for (const line of bodyLines) {
-      ctx.fillText(line, pad, cursorY);
-      cursorY += bodyLineH;
-    }
-  }
-
-  // Footer strip
-  const footerSize = Math.max(17, Math.round(width * 0.019));
-  ctx.font = `600 ${footerSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-  ctx.fillStyle = isNavy || isSlate ? "rgba(148, 163, 184, 0.9)" : "#64748B";
+  const logoH = Math.round(Math.min(width, height) * 0.064);
+  const catText = (opts.category || "KURUMSAL DUYURU").toLocaleUpperCase(
+    "tr-TR"
+  );
+  const headlineText = opts.headline.trim() || "TARGET TTO Duyurusu";
+  const bodyText = opts.body.trim();
   const footerText =
-    opts.footerNote?.trim() || "Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi";
-  ctx.fillText(footerText, pad, height - pad);
+    opts.footerNote?.trim() ||
+    "Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi";
+
+  if (template === "editorial") {
+    // 1. Modern Swiss Editorial (Crisp white + hairline border + subtle grid feel)
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, width, height);
+
+    const inset = Math.round(Math.min(width, height) * 0.032);
+    ctx.strokeStyle = "#E2E8F0";
+    ctx.lineWidth = 2;
+    drawRoundedRect(
+      ctx,
+      inset,
+      inset,
+      width - inset * 2,
+      height - inset * 2,
+      16
+    );
+    ctx.stroke();
+
+    // Top thin navy & red split bar
+    ctx.fillStyle = "#14284B";
+    ctx.fillRect(inset, inset, Math.round((width - inset * 2) * 0.78), 6);
+    ctx.fillStyle = "#E30613";
+    ctx.fillRect(
+      inset + Math.round((width - inset * 2) * 0.78),
+      inset,
+      Math.round((width - inset * 2) * 0.22),
+      6
+    );
+
+    await drawTargetLogo(ctx, pad, pad, logoH, false);
+
+    // Top-right category tag
+    const catSize = Math.max(15, Math.round(width * 0.017));
+    ctx.font = `700 ${catSize}px ${fontStack}`;
+    const catW = ctx.measureText(catText).width + catSize * 1.4;
+    const catH = Math.round(catSize * 2);
+    ctx.fillStyle = "#FEF2F2";
+    drawRoundedRect(ctx, width - pad - catW, pad + 4, catW, catH, 8);
+    ctx.fill();
+    ctx.fillStyle = "#DC2626";
+    ctx.fillText(
+      catText,
+      width - pad - catW + Math.round(catSize * 0.7),
+      pad + 4 + Math.round(catSize * 1.32)
+    );
+
+    // Headline
+    const headSize = Math.max(36, Math.round(width * 0.049));
+    const headLineH = Math.round(headSize * 1.22);
+    ctx.font = `800 ${headSize}px ${fontStack}`;
+    ctx.fillStyle = "#0F172A";
+    const maxW = width - pad * 2;
+    const headLines = wrapLines(ctx, headlineText, maxW, 4);
+    let y = Math.round(height * 0.34);
+    for (const line of headLines) {
+      ctx.fillText(line, pad, y);
+      y += headLineH;
+    }
+
+    // Hairline divider
+    y += Math.round(headSize * 0.25);
+    ctx.fillStyle = "#E2E8F0";
+    ctx.fillRect(pad, y, maxW, 2);
+    y += Math.round(headSize * 0.85);
+
+    if (bodyText) {
+      const bodySize = Math.max(21, Math.round(width * 0.025));
+      const bodyLineH = Math.round(bodySize * 1.44);
+      ctx.font = `400 ${bodySize}px ${fontStack}`;
+      ctx.fillStyle = "#475569";
+      for (const line of wrapLines(ctx, bodyText, maxW, 4)) {
+        ctx.fillText(line, pad, y);
+        y += bodyLineH;
+      }
+    }
+
+    // Clean footer bar
+    const fSize = Math.max(16, Math.round(width * 0.018));
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fillRect(
+      inset + 2,
+      height - pad - Math.round(fSize * 1.8),
+      width - (inset + 2) * 2,
+      pad + Math.round(fSize * 1.8) - inset - 2
+    );
+    ctx.font = `600 ${fSize}px ${fontStack}`;
+    ctx.fillStyle = "#64748B";
+    ctx.fillText(footerText, pad, height - pad + 4);
+  } else if (template === "split") {
+    // 2. Two-Tone Split Architectural Layout (Navy side column + crisp white canvas)
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, width, height);
+
+    const sideW = Math.round(width * 0.24);
+    const sideGrad = ctx.createLinearGradient(0, 0, 0, height);
+    sideGrad.addColorStop(0, "#0E1D38");
+    sideGrad.addColorStop(1, "#183361");
+    ctx.fillStyle = sideGrad;
+    ctx.fillRect(0, 0, sideW, height);
+
+    // Thin vertical red accent line separating the two panels
+    ctx.fillStyle = "#E30613";
+    ctx.fillRect(sideW, 0, Math.max(5, Math.round(width * 0.006)), height);
+
+    // White logo pill on top of navy panel
+    const sidePad = Math.round(sideW * 0.14);
+    await drawTargetLogo(
+      ctx,
+      sidePad,
+      pad,
+      Math.round(Math.min(width, height) * 0.048),
+      true
+    );
+
+    // Content column on right
+    const contentX = sideW + Math.round(width * 0.065);
+    const contentMaxW = width - contentX - pad;
+
+    const catSize = Math.max(16, Math.round(width * 0.018));
+    ctx.font = `700 ${catSize}px ${fontStack}`;
+    ctx.fillStyle = "#E30613";
+    ctx.fillText(catText, contentX, Math.round(height * 0.24));
+
+    const headSize = Math.max(34, Math.round(width * 0.046));
+    const headLineH = Math.round(headSize * 1.22);
+    ctx.font = `800 ${headSize}px ${fontStack}`;
+    ctx.fillStyle = "#0F172A";
+    let y = Math.round(height * 0.34);
+    for (const line of wrapLines(ctx, headlineText, contentMaxW, 4)) {
+      ctx.fillText(line, contentX, y);
+      y += headLineH;
+    }
+
+    y += Math.round(headSize * 0.55);
+    if (bodyText) {
+      const bodySize = Math.max(20, Math.round(width * 0.024));
+      const bodyLineH = Math.round(bodySize * 1.44);
+      ctx.font = `400 ${bodySize}px ${fontStack}`;
+      ctx.fillStyle = "#475569";
+      for (const line of wrapLines(ctx, bodyText, contentMaxW, 5)) {
+        ctx.fillText(line, contentX, y);
+        y += bodyLineH;
+      }
+    }
+
+    const fSize = Math.max(15, Math.round(width * 0.017));
+    ctx.font = `600 ${fSize}px ${fontStack}`;
+    ctx.fillStyle = "#64748B";
+    ctx.fillText(footerText, contentX, height - pad);
+  } else if (template === "spotlight") {
+    // 3. Spotlight Matte Charcoal with Crimson Left Accent Bar
+    const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+    bgGrad.addColorStop(0, "#111827");
+    bgGrad.addColorStop(1, "#1E293B");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    const inset = Math.round(Math.min(width, height) * 0.036);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+    ctx.lineWidth = 1.5;
+    drawRoundedRect(
+      ctx,
+      inset,
+      inset,
+      width - inset * 2,
+      height - inset * 2,
+      18
+    );
+    ctx.stroke();
+
+    await drawTargetLogo(ctx, pad, pad, logoH, true);
+
+    // Category text next to red dot
+    const catY = Math.round(height * 0.28);
+    const catSize = Math.max(16, Math.round(width * 0.018));
+    ctx.fillStyle = "#E30613";
+    ctx.beginPath();
+    ctx.arc(pad + 6, catY - Math.round(catSize * 0.35), 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = `700 ${catSize}px ${fontStack}`;
+    ctx.fillStyle = "rgba(226, 232, 240, 0.9)";
+    ctx.fillText(catText, pad + 22, catY);
+
+    // Headline with vertical red quote/accent bar
+    const headSize = Math.max(36, Math.round(width * 0.048));
+    const headLineH = Math.round(headSize * 1.24);
+    ctx.font = `800 ${headSize}px ${fontStack}`;
+    const barGap = Math.round(width * 0.03);
+    const maxW = width - pad * 2 - barGap;
+    const headLines = wrapLines(ctx, headlineText, maxW, 4);
+
+    const headStartY = catY + Math.round(headSize * 1.15);
+    const barHeight = headLines.length * headLineH - Math.round(headSize * 0.25);
+
+    ctx.fillStyle = "#E30613";
+    drawRoundedRect(
+      ctx,
+      pad,
+      headStartY - Math.round(headSize * 0.85),
+      Math.max(6, Math.round(width * 0.007)),
+      Math.max(40, barHeight),
+      4
+    );
+    ctx.fill();
+
+    ctx.fillStyle = "#FFFFFF";
+    let y = headStartY;
+    for (const line of headLines) {
+      ctx.fillText(line, pad + barGap, y);
+      y += headLineH;
+    }
+
+    y += Math.round(headSize * 0.5);
+    if (bodyText) {
+      const bodySize = Math.max(21, Math.round(width * 0.025));
+      const bodyLineH = Math.round(bodySize * 1.44);
+      ctx.font = `400 ${bodySize}px ${fontStack}`;
+      ctx.fillStyle = "rgba(203, 213, 225, 0.92)";
+      for (const line of wrapLines(ctx, bodyText, maxW, 4)) {
+        ctx.fillText(line, pad + barGap, y);
+        y += bodyLineH;
+      }
+    }
+
+    const fSize = Math.max(16, Math.round(width * 0.018));
+    ctx.font = `600 ${fSize}px ${fontStack}`;
+    ctx.fillStyle = "rgba(148, 163, 184, 0.9)";
+    ctx.fillText(footerText, pad, height - pad);
+  } else {
+    // 4. Executive TARGET Navy
+    const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+    bgGrad.addColorStop(0, "#0D1B35");
+    bgGrad.addColorStop(1, "#183361");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,0.035)";
+    ctx.beginPath();
+    ctx.arc(
+      width * 0.92,
+      height * 0.12,
+      Math.min(width, height) * 0.34,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(
+      width * 0.08,
+      height * 0.92,
+      Math.min(width, height) * 0.25,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = "#E30613";
+    ctx.fillRect(0, 0, width, Math.max(8, Math.round(height * 0.01)));
+
+    await drawTargetLogo(ctx, pad, pad, logoH, true);
+
+    const catY = Math.round(height * 0.25);
+    const catSize = Math.max(17, Math.round(width * 0.019));
+    ctx.font = `700 ${catSize}px ${fontStack}`;
+    const catMetrics = ctx.measureText(catText);
+    const pillW = Math.min(width - pad * 2, catMetrics.width + catSize * 1.6);
+    const pillH = Math.round(catSize * 2.1);
+
+    ctx.fillStyle = "#E30613";
+    drawRoundedRect(ctx, pad, catY, pillW, pillH, 10);
+    ctx.fill();
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillText(
+      catText,
+      pad + Math.round(catSize * 0.8),
+      catY + Math.round(catSize * 1.38)
+    );
+
+    const headSize = Math.max(36, Math.round(width * 0.048));
+    const headLineH = Math.round(headSize * 1.24);
+    ctx.font = `800 ${headSize}px ${fontStack}`;
+    ctx.fillStyle = "#FFFFFF";
+
+    const maxTextW = width - pad * 2;
+    const headLines = wrapLines(ctx, headlineText, maxTextW, 4);
+    let cursorY = catY + pillH + Math.round(headSize * 1.15);
+
+    for (const line of headLines) {
+      ctx.fillText(line, pad, cursorY);
+      cursorY += headLineH;
+    }
+
+    cursorY += Math.round(headSize * 0.2);
+    ctx.fillStyle = "#E30613";
+    drawRoundedRect(ctx, pad, cursorY, Math.round(width * 0.12), 6, 3);
+    ctx.fill();
+    cursorY += Math.round(headSize * 0.9);
+
+    if (bodyText) {
+      const bodySize = Math.max(22, Math.round(width * 0.025));
+      const bodyLineH = Math.round(bodySize * 1.42);
+      ctx.font = `400 ${bodySize}px ${fontStack}`;
+      ctx.fillStyle = "rgba(226, 232, 240, 0.92)";
+      for (const line of wrapLines(ctx, bodyText, maxTextW, 5)) {
+        ctx.fillText(line, pad, cursorY);
+        cursorY += bodyLineH;
+      }
+    }
+
+    const footerSize = Math.max(17, Math.round(width * 0.019));
+    ctx.font = `600 ${footerSize}px ${fontStack}`;
+    ctx.fillStyle = "rgba(148, 163, 184, 0.9)";
+    ctx.fillText(footerText, pad, height - pad);
+  }
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
@@ -304,7 +543,7 @@ export async function generateBrandedPosterSet(params: {
   headline: string;
   body: string;
   footerNote?: string;
-  theme: PosterTheme;
+  template: PosterTemplateId;
   services: string[];
 }): Promise<UploadedPhoto> {
   const sizesByService: Record<
@@ -317,13 +556,15 @@ export async function generateBrandedPosterSet(params: {
     twitter: { w: 1280, h: 720, ratioId: "16:9", ratioLabel: "16:9 Afiş" },
   };
 
-  // Primary display poster (1:1 square looks clean everywhere as base thumbnail)
   const baseBlob = await renderPosterBlob({
     ...params,
     width: 1080,
     height: 1080,
   });
-  const baseUploaded = await uploadBlobAsPhoto(baseBlob, "target-duyuru-afisi.jpg");
+  const baseUploaded = await uploadBlobAsPhoto(
+    baseBlob,
+    "target-duyuru-afisi.jpg"
+  );
 
   const platformCrops: Record<string, PlatformCropInfo> = {};
   const cache = new Map<string, PlatformCropInfo>();

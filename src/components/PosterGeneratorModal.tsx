@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { LayoutTemplate, Loader2, X } from "lucide-react";
 import {
   generateBrandedPosterSet,
-  type PosterTheme,
+  type PosterTemplateId,
 } from "@/lib/brand-studio";
 import type { UploadedPhoto } from "@/lib/types";
 
@@ -19,14 +19,37 @@ interface PosterGeneratorModalProps {
   onCreated: (photo: UploadedPhoto) => void;
 }
 
-const THEMES: Array<{
-  id: PosterTheme;
+const TEMPLATES: Array<{
+  id: PosterTemplateId;
   label: string;
-  swatch: string;
+  subtitle: string;
+  previewClass: string;
 }> = [
-  { id: "navy", label: "TARGET Lacivert", swatch: "bg-[#14284B]" },
-  { id: "light", label: "Akademik Beyaz", swatch: "bg-white border border-slate-300" },
-  { id: "slate", label: "Koyu Antrasit", swatch: "bg-zinc-900" },
+  {
+    id: "editorial",
+    label: "Modern Editorial",
+    subtitle: "Beyaz, ince çerçeveli",
+    previewClass: "bg-white border-slate-300",
+  },
+  {
+    id: "executive",
+    label: "TARGET Lacivert",
+    subtitle: "Kurumsal tam zemin",
+    previewClass: "bg-[#14284B] border-[#14284B]",
+  },
+  {
+    id: "split",
+    label: "İki Bölmeli Akış",
+    subtitle: "Sol şerit + temiz alan",
+    previewClass:
+      "bg-[linear-gradient(90deg,#14284B_32%,#E30613_32%,#E30613_36%,#FFFFFF_36%)] border-slate-300",
+  },
+  {
+    id: "spotlight",
+    label: "Vurgu & Alıntı",
+    subtitle: "Koyu antrasit + şerit",
+    previewClass: "bg-slate-900 border-slate-800",
+  },
 ];
 
 export function PosterGeneratorModal({
@@ -46,7 +69,7 @@ export function PosterGeneratorModal({
   const [headline, setHeadline] = useState(defaultHeadline);
   const [body, setBody] = useState(defaultBody);
   const [footerNote, setFooterNote] = useState(defaultFooter);
-  const [theme, setTheme] = useState<PosterTheme>("navy");
+  const [template, setTemplate] = useState<PosterTemplateId>("editorial");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,7 +102,7 @@ export function PosterGeneratorModal({
         headline: headline.trim(),
         body: body.trim(),
         footerNote: footerNote.trim(),
-        theme,
+        template,
         services:
           services.length > 0
             ? services
@@ -95,8 +118,6 @@ export function PosterGeneratorModal({
       setCreating(false);
     }
   };
-
-  const isDark = theme === "navy" || theme === "slate";
 
   return (
     <dialog
@@ -119,11 +140,11 @@ export function PosterGeneratorModal({
               id={`${baseId}-title`}
               className="text-sm sm:text-base font-semibold text-slate-900"
             >
-              Otomatik Kurumsal Duyuru Afişi Oluştur
+              Kurumsal Duyuru Afişi Oluştur
             </h1>
             <p className="text-xs text-slate-500">
-              Fotoğraf olmayan duyuru ve çağrılar için tüm mecralara uygun
-              afişler otomatik üretilir.
+              4 minimalist şablondan birini seçin; tüm mecralara uygun afişler
+              otomatik hazırlanır.
             </p>
           </div>
         </div>
@@ -142,66 +163,157 @@ export function PosterGeneratorModal({
         <div className="p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-start max-h-[78vh] overflow-y-auto">
           {/* Live Poster Preview Card */}
           <div className="md:col-span-5 flex flex-col items-center gap-2">
-            <div
-              className={`w-full max-w-[290px] aspect-square rounded-2xl border overflow-hidden shadow-md relative flex flex-col justify-between p-5 ${
-                theme === "navy"
-                  ? "bg-gradient-to-br from-[#0E1D38] to-[#183361] text-white border-[#14284B]"
-                  : theme === "slate"
-                    ? "bg-gradient-to-br from-zinc-900 to-zinc-800 text-white border-zinc-800"
-                    : "bg-gradient-to-br from-white to-slate-100 text-slate-900 border-slate-200"
-              }`}
-            >
-              <div className="absolute top-0 inset-x-0 h-1.5 bg-[#E30613]" />
+            {template === "editorial" && (
+              <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-md relative flex flex-col justify-between p-5">
+                <div className="absolute inset-2.5 rounded-xl border border-slate-200 pointer-events-none" />
+                <div className="absolute top-2.5 left-2.5 right-2.5 h-1 flex rounded-t-xl overflow-hidden">
+                  <div className="w-4/5 bg-[#14284B]" />
+                  <div className="w-1/5 bg-[#E30613]" />
+                </div>
 
-              <div className="pt-1">
-                <span
-                  className={`inline-flex rounded-lg px-2 py-1 ${
-                    isDark ? "bg-white" : "bg-transparent px-0"
-                  }`}
-                >
+                <div className="pt-2 flex items-center justify-between gap-2 relative z-10">
                   <img
                     src="/target-logo.png"
                     alt=""
-                    width={96}
-                    height={25}
-                    className="h-5 w-auto object-contain"
+                    width={92}
+                    height={24}
+                    className="h-4.5 w-auto object-contain"
                   />
-                </span>
-              </div>
+                  <span className="px-2 py-0.5 rounded-md bg-red-50 text-[#DC2626] text-[9px] font-bold uppercase truncate max-w-[125px]">
+                    {category || "DUYURU"}
+                  </span>
+                </div>
 
-              <div className="space-y-2.5 my-auto py-3">
-                <span
-                  className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
-                    isDark
-                      ? "bg-[#E30613] text-white"
-                      : "bg-[#14284B] text-white"
-                  }`}
-                >
-                  {category || "KURUMSAL DUYURU"}
-                </span>
-                <p className="text-base font-extrabold leading-snug line-clamp-3">
-                  {headline || "Başlık burada görünecek"}
-                </p>
-                <div className="w-8 h-1 rounded bg-[#E30613]" />
-                {body && (
-                  <p
-                    className={`text-[11px] leading-relaxed line-clamp-3 ${
-                      isDark ? "text-slate-200" : "text-slate-600"
-                    }`}
-                  >
-                    {body}
+                <div className="space-y-2 my-auto py-2 relative z-10">
+                  <p className="text-[15px] font-extrabold text-slate-900 leading-snug line-clamp-3">
+                    {headline || "Başlık burada görünecek"}
                   </p>
-                )}
-              </div>
+                  <div className="h-px bg-slate-200" />
+                  {body && (
+                    <p className="text-[11px] text-slate-600 leading-relaxed line-clamp-3">
+                      {body}
+                    </p>
+                  )}
+                </div>
 
-              <p
-                className={`text-[10px] font-semibold truncate ${
-                  isDark ? "text-slate-300" : "text-slate-500"
-                }`}
-              >
-                {footerNote || "Gaziantep Üniversitesi TARGET TTO"}
-              </p>
-            </div>
+                <p className="text-[10px] font-semibold text-slate-500 truncate relative z-10 bg-slate-50 -mx-2.5 px-2.5 py-1 rounded">
+                  {footerNote || "Gaziantep Üniversitesi TARGET TTO"}
+                </p>
+              </div>
+            )}
+
+            {template === "split" && (
+              <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-md flex">
+                <div className="w-[26%] bg-gradient-to-b from-[#0E1D38] to-[#183361] p-2.5 flex flex-col justify-between">
+                  <div className="bg-white rounded-md p-1 shadow-2xs">
+                    <img
+                      src="/target-logo.png"
+                      alt=""
+                      width={70}
+                      height={18}
+                      className="w-full h-auto object-contain"
+                    />
+                  </div>
+                </div>
+                <div className="w-1 bg-[#E30613]" />
+                <div className="flex-1 p-4 flex flex-col justify-between min-w-0">
+                  <div className="space-y-2 my-auto">
+                    <span className="block text-[9px] font-bold uppercase tracking-wider text-[#E30613] truncate">
+                      {category || "KURUMSAL DUYURU"}
+                    </span>
+                    <p className="text-sm font-extrabold text-slate-900 leading-snug line-clamp-4">
+                      {headline || "Başlık burada görünecek"}
+                    </p>
+                    {body && (
+                      <p className="text-[10px] text-slate-600 leading-relaxed line-clamp-3">
+                        {body}
+                      </p>
+                    )}
+                  </div>
+                  <p className="text-[9px] font-semibold text-slate-500 truncate">
+                    {footerNote || "GAÜN TARGET TTO"}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {template === "spotlight" && (
+              <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-slate-800 bg-gradient-to-br from-[#111827] to-[#1E293B] text-white overflow-hidden shadow-md relative flex flex-col justify-between p-5">
+                <div className="absolute inset-2.5 rounded-xl border border-white/10 pointer-events-none" />
+                <div className="pt-1 relative z-10">
+                  <span className="inline-flex rounded-lg bg-white px-2 py-1">
+                    <img
+                      src="/target-logo.png"
+                      alt=""
+                      width={92}
+                      height={24}
+                      className="h-4.5 w-auto object-contain"
+                    />
+                  </span>
+                </div>
+
+                <div className="space-y-2 my-auto py-2 relative z-10">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-[#E30613]" />
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-200 truncate">
+                      {category || "KURUMSAL DUYURU"}
+                    </span>
+                  </div>
+                  <div className="border-l-4 border-[#E30613] pl-3 space-y-1.5">
+                    <p className="text-[15px] font-extrabold leading-snug line-clamp-3">
+                      {headline || "Başlık burada görünecek"}
+                    </p>
+                    {body && (
+                      <p className="text-[10px] text-slate-300 leading-relaxed line-clamp-3">
+                        {body}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <p className="text-[10px] font-semibold text-slate-400 truncate relative z-10">
+                  {footerNote || "Gaziantep Üniversitesi TARGET TTO"}
+                </p>
+              </div>
+            )}
+
+            {template === "executive" && (
+              <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-[#14284B] bg-gradient-to-br from-[#0D1B35] to-[#183361] text-white overflow-hidden shadow-md relative flex flex-col justify-between p-5">
+                <div className="absolute top-0 inset-x-0 h-1.5 bg-[#E30613]" />
+
+                <div className="pt-1">
+                  <span className="inline-flex rounded-lg px-2 py-1 bg-white">
+                    <img
+                      src="/target-logo.png"
+                      alt=""
+                      width={96}
+                      height={25}
+                      className="h-4.5 w-auto object-contain"
+                    />
+                  </span>
+                </div>
+
+                <div className="space-y-2.5 my-auto py-3">
+                  <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#E30613] text-white">
+                    {category || "KURUMSAL DUYURU"}
+                  </span>
+                  <p className="text-base font-extrabold leading-snug line-clamp-3">
+                    {headline || "Başlık burada görünecek"}
+                  </p>
+                  <div className="w-8 h-1 rounded bg-[#E30613]" />
+                  {body && (
+                    <p className="text-[11px] leading-relaxed line-clamp-3 text-slate-200">
+                      {body}
+                    </p>
+                  )}
+                </div>
+
+                <p className="text-[10px] font-semibold truncate text-slate-300">
+                  {footerNote || "Gaziantep Üniversitesi TARGET TTO"}
+                </p>
+              </div>
+            )}
+
             <p className="text-[11px] text-slate-400 text-center">
               Instagram (4:5) ve LinkedIn / Facebook (1.91:1) boyutlarında ayrı
               ayrı üretilir.
@@ -217,30 +329,37 @@ export function PosterGeneratorModal({
             )}
 
             <div>
-              <label
-                htmlFor={`${baseId}-theme`}
-                className="block text-xs font-medium text-slate-700 mb-1.5"
-              >
-                Kurumsal Tema
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {THEMES.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTheme(t.id)}
-                    className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-all ${
-                      theme === t.id
-                        ? "border-[#14284B] bg-[#14284B]/8 text-[#14284B]"
-                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
-                    }`}
-                  >
-                    <span
-                      className={`w-3.5 h-3.5 rounded-full shrink-0 ${t.swatch}`}
-                    />
-                    <span className="truncate">{t.label}</span>
-                  </button>
-                ))}
+              <span className="block text-xs font-medium text-slate-700 mb-1.5">
+                Minimalist Tasarım Şablonu
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                {TEMPLATES.map((t) => {
+                  const active = template === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setTemplate(t.id)}
+                      className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-left cursor-pointer transition-all ${
+                        active
+                          ? "border-[#14284B] bg-[#14284B]/8 text-[#14284B] ring-1 ring-[#14284B]"
+                          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                      }`}
+                    >
+                      <span
+                        className={`w-6 h-6 rounded-md border shrink-0 ${t.previewClass}`}
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-semibold truncate">
+                          {t.label}
+                        </span>
+                        <span className="block text-[10px] text-slate-400 truncate">
+                          {t.subtitle}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
