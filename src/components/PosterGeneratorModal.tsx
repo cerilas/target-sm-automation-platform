@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Bold, Italic, LayoutTemplate, Loader2, Underline, X } from "lucide-react";
 import {
+  CATEGORY_ICONS,
+  type CategoryIconId,
   generateBrandedPosterSet,
   parseRichSegments,
   type PosterTemplateId,
@@ -52,6 +54,31 @@ const TEMPLATES: Array<{
     previewClass: "bg-slate-900 border-slate-800",
   },
 ];
+
+function CategorySvgIcon({
+  iconId,
+  className = "w-3 h-3",
+}: {
+  iconId: CategoryIconId;
+  className?: string;
+}) {
+  if (iconId === "none") return null;
+  const spec = CATEGORY_ICONS.find((i) => i.id === iconId);
+  if (!spec || !spec.svgBody) return null;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: spec.svgBody }}
+    />
+  );
+}
 
 function RichBodyPreview({
   text,
@@ -161,6 +188,7 @@ export function PosterGeneratorModal({
   };
 
   const [category, setCategory] = useState(defaultCategory);
+  const [categoryIcon, setCategoryIcon] = useState<CategoryIconId>("megaphone");
   const [headline, setHeadline] = useState(defaultHeadline);
   const [body, setBody] = useState(defaultBody);
   const [footerNote, setFooterNote] = useState(defaultFooter);
@@ -194,6 +222,7 @@ export function PosterGeneratorModal({
     try {
       const posterPhoto = await generateBrandedPosterSet({
         category: category.trim(),
+        categoryIcon,
         headline: headline.trim(),
         body: body.trim(),
         footerNote: footerNote.trim(),
@@ -281,8 +310,9 @@ export function PosterGeneratorModal({
                     height={24}
                     className="h-4.5 w-auto object-contain"
                   />
-                  <span className="px-2 py-0.5 rounded-md bg-red-50 text-[#DC2626] text-[9px] font-bold uppercase truncate max-w-[125px]">
-                    {category || "DUYURU"}
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-50 text-[#DC2626] text-[9px] font-bold uppercase max-w-[140px]">
+                    <CategorySvgIcon iconId={categoryIcon} className="w-2.5 h-2.5 shrink-0" />
+                    <span className="truncate">{category || "DUYURU"}</span>
                   </span>
                 </div>
 
@@ -326,8 +356,9 @@ export function PosterGeneratorModal({
                     className="pointer-events-none select-none absolute -bottom-6 -right-6 w-36 h-36 object-contain opacity-[0.065] -rotate-12 z-0"
                   />
                   <div className="space-y-2 my-auto relative z-10">
-                    <span className="block text-[9px] font-bold uppercase tracking-wider text-[#E30613] truncate">
-                      {category || "KURUMSAL DUYURU"}
+                    <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-[#E30613] max-w-full">
+                      <CategorySvgIcon iconId={categoryIcon} className="w-2.5 h-2.5 shrink-0" />
+                      <span className="truncate">{category || "KURUMSAL DUYURU"}</span>
                     </span>
                     <p className="text-sm font-extrabold text-slate-900 leading-snug line-clamp-4">
                       {headline || "Başlık burada görünecek"}
@@ -368,7 +399,14 @@ export function PosterGeneratorModal({
 
                 <div className="space-y-2 my-auto py-2 relative z-10">
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#E30613]" />
+                    {categoryIcon !== "none" ? (
+                      <CategorySvgIcon
+                        iconId={categoryIcon}
+                        className="w-3 h-3 text-[#E30613] shrink-0"
+                      />
+                    ) : (
+                      <span className="w-2 h-2 rounded-full bg-[#E30613] shrink-0" />
+                    )}
                     <span className="text-[9px] font-bold uppercase tracking-wider text-slate-200 truncate">
                       {category || "KURUMSAL DUYURU"}
                     </span>
@@ -414,8 +452,9 @@ export function PosterGeneratorModal({
                 </div>
 
                 <div className="space-y-2.5 my-auto py-3 relative z-10">
-                  <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#E30613] text-white">
-                    {category || "KURUMSAL DUYURU"}
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#E30613] text-white max-w-full">
+                    <CategorySvgIcon iconId={categoryIcon} className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{category || "KURUMSAL DUYURU"}</span>
                   </span>
                   <p className="text-base font-extrabold leading-snug line-clamp-3">
                     {headline || "Başlık burada görünecek"}
@@ -489,7 +528,7 @@ export function PosterGeneratorModal({
                 htmlFor={`${baseId}-cat`}
                 className="block text-xs font-medium text-slate-700 mb-1"
               >
-                Üst Kategori Etiketi
+                Üst Kategori Etiketi & İkon
               </label>
               <input
                 id={`${baseId}-cat`}
@@ -499,6 +538,33 @@ export function PosterGeneratorModal({
                 placeholder="Örn: PROJE & ÇAĞRI DUYURUSU"
                 className="w-full min-h-9 rounded-xl border border-slate-200 px-3 text-xs sm:text-sm"
               />
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {CATEGORY_ICONS.map((ic) => {
+                  const active = categoryIcon === ic.id;
+                  return (
+                    <button
+                      key={ic.id}
+                      type="button"
+                      onClick={() => setCategoryIcon(ic.id)}
+                      title={ic.label}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium cursor-pointer transition-all ${
+                        active
+                          ? "border-[#14284B] bg-[#14284B] text-white"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                      }`}
+                    >
+                      {ic.id === "none" ? (
+                        <span className="text-[10px]">Yok</span>
+                      ) : (
+                        <>
+                          <CategorySvgIcon iconId={ic.id} className="w-3 h-3" />
+                          <span>{ic.label}</span>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div>

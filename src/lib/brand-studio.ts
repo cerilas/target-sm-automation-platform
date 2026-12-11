@@ -3,6 +3,80 @@ import type { PlatformCropInfo, UploadedPhoto } from "@/lib/types";
 
 export type PosterTemplateId = "editorial" | "executive" | "split" | "spotlight";
 
+export type CategoryIconId =
+  | "none"
+  | "megaphone"
+  | "rocket"
+  | "handshake"
+  | "award"
+  | "calendar"
+  | "sparkles"
+  | "graduation"
+  | "globe"
+  | "lightbulb";
+
+export const CATEGORY_ICONS: Array<{
+  id: CategoryIconId;
+  label: string;
+  svgBody: string;
+}> = [
+  { id: "none", label: "İkonsuz", svgBody: "" },
+  {
+    id: "megaphone",
+    label: "Duyuru",
+    svgBody:
+      '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  },
+  {
+    id: "rocket",
+    label: "Proje",
+    svgBody:
+      '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+  },
+  {
+    id: "handshake",
+    label: "İş Birliği",
+    svgBody:
+      '<path d="m11 17 2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/>',
+  },
+  {
+    id: "award",
+    label: "Başarı",
+    svgBody:
+      '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
+  },
+  {
+    id: "calendar",
+    label: "Etkinlik",
+    svgBody:
+      '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  },
+  {
+    id: "sparkles",
+    label: "Çağrı",
+    svgBody:
+      '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+  },
+  {
+    id: "graduation",
+    label: "Akademik",
+    svgBody:
+      '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+  },
+  {
+    id: "globe",
+    label: "Global",
+    svgBody:
+      '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  },
+  {
+    id: "lightbulb",
+    label: "İnovasyon",
+    svgBody:
+      '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  },
+];
+
 export interface BrandFrameOptions {
   headline: string;
   subline?: string;
@@ -11,6 +85,7 @@ export interface BrandFrameOptions {
 
 export interface PosterRenderOptions {
   category: string;
+  categoryIcon?: CategoryIconId;
   headline: string;
   body: string;
   footerNote?: string;
@@ -263,6 +338,29 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+async function drawCategoryIcon(
+  ctx: CanvasRenderingContext2D,
+  iconId: CategoryIconId | undefined,
+  x: number,
+  y: number,
+  size: number,
+  color: string
+) {
+  if (!iconId || iconId === "none") return;
+  const spec = CATEGORY_ICONS.find((i) => i.id === iconId);
+  if (!spec || !spec.svgBody) return;
+
+  try {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${spec.svgBody}</svg>`;
+    const img = await loadImageElement(
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+    );
+    ctx.drawImage(img, x, y, size, size);
+  } catch {
+    // Graceful skip if icon fails to render
+  }
+}
+
 async function drawGaunWatermark(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -414,6 +512,8 @@ export async function renderPosterBlob(
   const catText = (opts.category || "KURUMSAL DUYURU").toLocaleUpperCase(
     "tr-TR"
   );
+  const categoryIcon = opts.categoryIcon ?? "megaphone";
+  const hasCatIcon = categoryIcon !== "none";
   const headlineText = opts.headline.trim() || "TARGET TTO Duyurusu";
   const bodyText = opts.body.trim();
   const footerText =
@@ -457,16 +557,34 @@ export async function renderPosterBlob(
     // Top-right category tag
     const catSize = Math.max(15, Math.round(width * 0.017));
     ctx.font = `700 ${catSize}px ${fontStack}`;
-    const catW = ctx.measureText(catText).width + catSize * 1.4;
+    const catIconSize = hasCatIcon ? Math.round(catSize * 1.1) : 0;
+    const catIconGap = hasCatIcon ? Math.round(catSize * 0.45) : 0;
+    const catW =
+      ctx.measureText(catText).width +
+      catSize * 1.4 +
+      catIconSize +
+      catIconGap;
     const catH = Math.round(catSize * 2);
+    const catPillX = width - pad - catW;
+    const catPillY = pad + 4;
     ctx.fillStyle = "#FEF2F2";
-    drawRoundedRect(ctx, width - pad - catW, pad + 4, catW, catH, 8);
+    drawRoundedRect(ctx, catPillX, catPillY, catW, catH, 8);
     ctx.fill();
+    if (hasCatIcon) {
+      await drawCategoryIcon(
+        ctx,
+        categoryIcon,
+        catPillX + Math.round(catSize * 0.65),
+        catPillY + Math.round((catH - catIconSize) / 2),
+        catIconSize,
+        "#DC2626"
+      );
+    }
     ctx.fillStyle = "#DC2626";
     ctx.fillText(
       catText,
-      width - pad - catW + Math.round(catSize * 0.7),
-      pad + 4 + Math.round(catSize * 1.32)
+      catPillX + Math.round(catSize * 0.65) + catIconSize + catIconGap,
+      catPillY + Math.round(catSize * 1.32)
     );
 
     // Headline
@@ -551,9 +669,22 @@ export async function renderPosterBlob(
     const contentMaxW = width - contentX - pad;
 
     const catSize = Math.max(16, Math.round(width * 0.018));
+    const catY = Math.round(height * 0.24);
+    const catIconSize = hasCatIcon ? Math.round(catSize * 1.15) : 0;
+    const catIconGap = hasCatIcon ? Math.round(catSize * 0.45) : 0;
+    if (hasCatIcon) {
+      await drawCategoryIcon(
+        ctx,
+        categoryIcon,
+        contentX,
+        catY - Math.round(catIconSize * 0.85),
+        catIconSize,
+        "#E30613"
+      );
+    }
     ctx.font = `700 ${catSize}px ${fontStack}`;
     ctx.fillStyle = "#E30613";
-    ctx.fillText(catText, contentX, Math.round(height * 0.24));
+    ctx.fillText(catText, contentX + catIconSize + catIconGap, catY);
 
     const headSize = Math.max(34, Math.round(width * 0.046));
     const headLineH = Math.round(headSize * 1.22);
@@ -613,17 +744,31 @@ export async function renderPosterBlob(
 
     await drawTargetLogo(ctx, pad, pad, logoH, "white");
 
-    // Category text next to red dot
+    // Category text next to icon or red dot
     const catY = Math.round(height * 0.28);
     const catSize = Math.max(16, Math.round(width * 0.018));
-    ctx.fillStyle = "#E30613";
-    ctx.beginPath();
-    ctx.arc(pad + 6, catY - Math.round(catSize * 0.35), 6, 0, Math.PI * 2);
-    ctx.fill();
+    let catTextOffset = 22;
+    if (hasCatIcon) {
+      const catIconSize = Math.round(catSize * 1.18);
+      await drawCategoryIcon(
+        ctx,
+        categoryIcon,
+        pad,
+        catY - Math.round(catIconSize * 0.85),
+        catIconSize,
+        "#E30613"
+      );
+      catTextOffset = catIconSize + Math.round(catSize * 0.5);
+    } else {
+      ctx.fillStyle = "#E30613";
+      ctx.beginPath();
+      ctx.arc(pad + 6, catY - Math.round(catSize * 0.35), 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.font = `700 ${catSize}px ${fontStack}`;
     ctx.fillStyle = "rgba(226, 232, 240, 0.9)";
-    ctx.fillText(catText, pad + 22, catY);
+    ctx.fillText(catText, pad + catTextOffset, catY);
 
     // Headline with vertical red quote/accent bar
     const headSize = Math.max(36, Math.round(width * 0.048));
@@ -718,17 +863,33 @@ export async function renderPosterBlob(
     const catSize = Math.max(17, Math.round(width * 0.019));
     ctx.font = `700 ${catSize}px ${fontStack}`;
     const catMetrics = ctx.measureText(catText);
-    const pillW = Math.min(width - pad * 2, catMetrics.width + catSize * 1.6);
+    const catIconSize = hasCatIcon ? Math.round(catSize * 1.12) : 0;
+    const catIconGap = hasCatIcon ? Math.round(catSize * 0.45) : 0;
+    const pillW = Math.min(
+      width - pad * 2,
+      catMetrics.width + catSize * 1.6 + catIconSize + catIconGap
+    );
     const pillH = Math.round(catSize * 2.1);
 
     ctx.fillStyle = "#E30613";
     drawRoundedRect(ctx, pad, catY, pillW, pillH, 10);
     ctx.fill();
 
+    if (hasCatIcon) {
+      await drawCategoryIcon(
+        ctx,
+        categoryIcon,
+        pad + Math.round(catSize * 0.75),
+        catY + Math.round((pillH - catIconSize) / 2),
+        catIconSize,
+        "#FFFFFF"
+      );
+    }
+
     ctx.fillStyle = "#FFFFFF";
     ctx.fillText(
       catText,
-      pad + Math.round(catSize * 0.8),
+      pad + Math.round(catSize * 0.75) + catIconSize + catIconGap,
       catY + Math.round(catSize * 1.38)
     );
 
@@ -786,6 +947,7 @@ export async function renderPosterBlob(
 
 export async function generateBrandedPosterSet(params: {
   category: string;
+  categoryIcon?: CategoryIconId;
   headline: string;
   body: string;
   footerNote?: string;
