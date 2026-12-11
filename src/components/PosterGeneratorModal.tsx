@@ -165,6 +165,13 @@ export function PosterGeneratorModal({
           <div className="md:col-span-5 flex flex-col items-center gap-2">
             {template === "editorial" && (
               <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-md relative flex flex-col justify-between p-5">
+                <img
+                  src="/gaun-logo.png"
+                  alt=""
+                  width={180}
+                  height={180}
+                  className="pointer-events-none select-none absolute -bottom-7 -right-7 w-40 h-40 object-contain opacity-[0.065] -rotate-12 z-0"
+                />
                 <div className="absolute inset-2.5 rounded-xl border border-slate-200 pointer-events-none" />
                 <div className="absolute top-2.5 left-2.5 right-2.5 h-1 flex rounded-t-xl overflow-hidden">
                   <div className="w-4/5 bg-[#14284B]" />
@@ -214,8 +221,15 @@ export function PosterGeneratorModal({
                   />
                 </div>
                 <div className="w-1 bg-[#E30613]" />
-                <div className="flex-1 p-4 flex flex-col justify-between min-w-0">
-                  <div className="space-y-2 my-auto">
+                <div className="flex-1 p-4 flex flex-col justify-between min-w-0 relative overflow-hidden">
+                  <img
+                    src="/gaun-logo.png"
+                    alt=""
+                    width={160}
+                    height={160}
+                    className="pointer-events-none select-none absolute -bottom-6 -right-6 w-36 h-36 object-contain opacity-[0.065] -rotate-12 z-0"
+                  />
+                  <div className="space-y-2 my-auto relative z-10">
                     <span className="block text-[9px] font-bold uppercase tracking-wider text-[#E30613] truncate">
                       {category || "KURUMSAL DUYURU"}
                     </span>
@@ -228,7 +242,7 @@ export function PosterGeneratorModal({
                       </p>
                     )}
                   </div>
-                  <p className="text-[9px] font-semibold text-slate-500 truncate">
+                  <p className="text-[9px] font-semibold text-slate-500 truncate relative z-10">
                     {footerNote || "GAÜN TARGET TTO"}
                   </p>
                 </div>
@@ -237,6 +251,13 @@ export function PosterGeneratorModal({
 
             {template === "spotlight" && (
               <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-slate-800 bg-gradient-to-br from-[#111827] to-[#1E293B] text-white overflow-hidden shadow-md relative flex flex-col justify-between p-5">
+                <img
+                  src="/gaun-logo-white.png"
+                  alt=""
+                  width={180}
+                  height={180}
+                  className="pointer-events-none select-none absolute -bottom-7 -right-7 w-40 h-40 object-contain opacity-[0.075] -rotate-12 z-0"
+                />
                 <div className="absolute inset-2.5 rounded-xl border border-white/10 pointer-events-none" />
                 <div className="pt-1 relative z-10">
                   <img
@@ -275,9 +296,16 @@ export function PosterGeneratorModal({
 
             {template === "executive" && (
               <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-[#14284B] bg-gradient-to-br from-[#0D1B35] to-[#183361] text-white overflow-hidden shadow-md relative flex flex-col justify-between p-5">
+                <img
+                  src="/gaun-logo-white.png"
+                  alt=""
+                  width={180}
+                  height={180}
+                  className="pointer-events-none select-none absolute -bottom-7 -right-7 w-40 h-40 object-contain opacity-[0.075] -rotate-12 z-0"
+                />
                 <div className="absolute top-0 inset-x-0 h-1.5 bg-[#E30613]" />
 
-                <div className="pt-1">
+                <div className="pt-1 relative z-10">
                   <img
                     src="/target-logo-white.png"
                     alt=""
@@ -287,7 +315,7 @@ export function PosterGeneratorModal({
                   />
                 </div>
 
-                <div className="space-y-2.5 my-auto py-3">
+                <div className="space-y-2.5 my-auto py-3 relative z-10">
                   <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#E30613] text-white">
                     {category || "KURUMSAL DUYURU"}
                   </span>
@@ -302,7 +330,7 @@ export function PosterGeneratorModal({
                   )}
                 </div>
 
-                <p className="text-[10px] font-semibold truncate text-slate-300">
+                <p className="text-[10px] font-semibold truncate text-slate-300 relative z-10">
                   {footerNote || "Gaziantep Üniversitesi TARGET TTO"}
                 </p>
               </div>

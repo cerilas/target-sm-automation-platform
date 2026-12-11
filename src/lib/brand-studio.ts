@@ -69,6 +69,31 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+async function drawGaunWatermark(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  variant: "dark" | "white",
+  centerXRatio = 0.82,
+  centerYRatio = 0.78
+) {
+  try {
+    const logoPath =
+      variant === "white" ? "/gaun-logo-white.png" : "/gaun-logo.png";
+    const seal = await loadImageElement(logoPath);
+    const size = Math.round(Math.min(width, height) * 0.56);
+
+    ctx.save();
+    ctx.globalAlpha = variant === "white" ? 0.075 : 0.065;
+    ctx.translate(width * centerXRatio, height * centerYRatio);
+    ctx.rotate((-12 * Math.PI) / 180);
+    ctx.drawImage(seal, -size / 2, -size / 2, size, size);
+    ctx.restore();
+  } catch {
+    // Graceful skip if watermark fails to load
+  }
+}
+
 async function drawTargetLogo(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -230,6 +255,9 @@ export async function renderPosterBlob(
       6
     );
 
+    // Subtle artistic GAÜN institutional seal watermark
+    await drawGaunWatermark(ctx, width, height, "dark");
+
     await drawTargetLogo(ctx, pad, pad, logoH, "dark");
 
     // Top-right category tag
@@ -305,6 +333,9 @@ export async function renderPosterBlob(
     ctx.fillStyle = "#E30613";
     ctx.fillRect(sideW, 0, Math.max(5, Math.round(width * 0.006)), height);
 
+    // Subtle artistic GAÜN institutional seal watermark on right white canvas
+    await drawGaunWatermark(ctx, width, height, "dark", 0.84, 0.78);
+
     // White logo directly on navy panel
     const sidePad = Math.round(sideW * 0.12);
     await drawTargetLogo(
@@ -370,6 +401,9 @@ export async function renderPosterBlob(
       18
     );
     ctx.stroke();
+
+    // Subtle artistic GAÜN institutional seal watermark
+    await drawGaunWatermark(ctx, width, height, "white");
 
     await drawTargetLogo(ctx, pad, pad, logoH, "white");
 
@@ -462,6 +496,9 @@ export async function renderPosterBlob(
 
     ctx.fillStyle = "#E30613";
     ctx.fillRect(0, 0, width, Math.max(8, Math.round(height * 0.01)));
+
+    // Subtle artistic GAÜN institutional seal watermark
+    await drawGaunWatermark(ctx, width, height, "white");
 
     await drawTargetLogo(ctx, pad, pad, logoH, "white");
 
