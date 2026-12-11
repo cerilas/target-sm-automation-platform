@@ -19,6 +19,200 @@ export interface PosterRenderOptions {
   height: number;
 }
 
+export interface RichTextSegment {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+}
+
+/**
+ * Parses lightweight inline formatting tokens (**bold**, *italic*, ***bold italic***, __underline__)
+ * while preserving plain text cleanly if markers are unmatched.
+ */
+export function parseRichSegments(input: string): RichTextSegment[] {
+  if (!input) return [];
+  const pattern = /(\*\*\*[^*\n]+?\*\*\*|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|__[^_\n]+?__)/g;
+  const segments: RichTextSegment[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(input)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push({
+        text: input.slice(lastIndex, match.index),
+        bold: false,
+        italic: false,
+        underline: false,
+      });
+    }
+    const token = match[0];
+    if (token.startsWith("***") && token.endsWith("***")) {
+      segments.push({
+        text: token.slice(3, -3),
+        bold: true,
+        italic: true,
+        underline: false,
+      });
+    } else if (token.startsWith("**") && token.endsWith("**")) {
+      segments.push({
+        text: token.slice(2, -2),
+        bold: true,
+        italic: false,
+        underline: false,
+      });
+    } else if (token.startsWith("__") && token.endsWith("__")) {
+      segments.push({
+        text: token.slice(2, -2),
+        bold: false,
+        italic: false,
+        underline: true,
+      });
+    } else {
+      segments.push({
+        text: token.slice(1, -1),
+        bold: false,
+        italic: true,
+        underline: false,
+      });
+    }
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < input.length) {
+    segments.push({
+      text: input.slice(lastIndex),
+      bold: false,
+      italic: false,
+      underline: false,
+    });
+  }
+
+  return segments;
+}
+
+function setRichFont(
+  ctx: CanvasRenderingContext2D,
+  fontSize: number,
+  fontStack: string,
+  bold: boolean,
+  italic: boolean
+) {
+  ctx.font = `${italic ? "italic " : ""}${bold ? "700" : "400"} ${fontSize}px ${fontStack}`;
+}
+
+function drawRichBodyLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  startY: number,
+  maxWidth: number,
+  fontSize: number,
+  lineHeight: number,
+  maxLines: number,
+  fontStack: string,
+  fillStyle: string
+) {
+  type WordRun = {
+    text: string;
+    bold: boolean;
+    italic: boolean;
+    underline: boolean;
+    width: number;
+  };
+
+  const paragraphs = text.split(/\r?\n/);
+  const wrappedLines: WordRun[][] = [];
+
+  for (const para of paragraphs) {
+    if (wrappedLines.length >= maxLines) break;
+    const segments = parseRichSegments(para);
+    const runs: WordRun[] = [];
+
+    for (const seg of segments) {
+      const parts = seg.text.split(/(\s+)/).filter((p) => p.length > 0);
+      setRichFont(ctx, fontSize, fontStack, seg.bold, seg.italic);
+      for (const part of parts) {
+        runs.push({
+          text: part,
+          bold: seg.bold,
+          italic: seg.italic,
+          underline: seg.underline,
+          width: ctx.measureText(part).width,
+        });
+      }
+    }
+
+    if (runs.length === 0) {
+      wrappedLines.push([]);
+      continue;
+    }
+
+    let currentLine: WordRun[] = [];
+    let currentWidth = 0;
+
+    for (const run of runs) {
+      const isSpace = /^\s+$/.test(run.text);
+      if (currentLine.length === 0 && isSpace) continue;
+
+      if (currentWidth + run.width <= maxWidth || currentLine.length === 0) {
+        currentLine.push(run);
+        currentWidth += run.width;
+      } else {
+        while (
+          currentLine.length > 0 &&
+          /^\s+$/.test(currentLine[currentLine.length - 1].text)
+        ) {
+          currentLine.pop();
+        }
+        wrappedLines.push(currentLine);
+        if (wrappedLines.length >= maxLines) {
+          currentLine = [];
+          break;
+        }
+        currentLine = isSpace ? [] : [run];
+        currentWidth = isSpace ? 0 : run.width;
+      }
+    }
+
+    if (currentLine.length > 0 && wrappedLines.length < maxLines) {
+      while (
+        currentLine.length > 0 &&
+        /^\s+$/.test(currentLine[currentLine.length - 1].text)
+      ) {
+        currentLine.pop();
+      }
+      if (currentLine.length > 0) {
+        wrappedLines.push(currentLine);
+      }
+    }
+  }
+
+  ctx.save();
+  ctx.fillStyle = fillStyle;
+  ctx.strokeStyle = fillStyle;
+  ctx.lineWidth = Math.max(1.5, Math.round(fontSize * 0.065));
+
+  let y = startY;
+  for (const line of wrappedLines.slice(0, maxLines)) {
+    let cursorX = x;
+    for (const run of line) {
+      setRichFont(ctx, fontSize, fontStack, run.bold, run.italic);
+      ctx.fillText(run.text, cursorX, y);
+      if (run.underline && run.text.trim().length > 0) {
+        const underlineY = y + Math.max(3, Math.round(fontSize * 0.14));
+        ctx.beginPath();
+        ctx.moveTo(cursorX, underlineY);
+        ctx.lineTo(cursorX + run.width, underlineY);
+        ctx.stroke();
+      }
+      cursorX += run.width;
+    }
+    y += lineHeight;
+  }
+  ctx.restore();
+}
+
 function wrapLines(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -297,12 +491,18 @@ export async function renderPosterBlob(
     if (bodyText) {
       const bodySize = Math.max(21, Math.round(width * 0.025));
       const bodyLineH = Math.round(bodySize * 1.44);
-      ctx.font = `400 ${bodySize}px ${fontStack}`;
-      ctx.fillStyle = "#475569";
-      for (const line of wrapLines(ctx, bodyText, maxW, 4)) {
-        ctx.fillText(line, pad, y);
-        y += bodyLineH;
-      }
+      drawRichBodyLines(
+        ctx,
+        bodyText,
+        pad,
+        y,
+        maxW,
+        bodySize,
+        bodyLineH,
+        4,
+        fontStack,
+        "#475569"
+      );
     }
 
     // Clean footer bar
@@ -369,12 +569,18 @@ export async function renderPosterBlob(
     if (bodyText) {
       const bodySize = Math.max(20, Math.round(width * 0.024));
       const bodyLineH = Math.round(bodySize * 1.44);
-      ctx.font = `400 ${bodySize}px ${fontStack}`;
-      ctx.fillStyle = "#475569";
-      for (const line of wrapLines(ctx, bodyText, contentMaxW, 5)) {
-        ctx.fillText(line, contentX, y);
-        y += bodyLineH;
-      }
+      drawRichBodyLines(
+        ctx,
+        bodyText,
+        contentX,
+        y,
+        contentMaxW,
+        bodySize,
+        bodyLineH,
+        5,
+        fontStack,
+        "#475569"
+      );
     }
 
     const fSize = Math.max(15, Math.round(width * 0.017));
@@ -452,12 +658,18 @@ export async function renderPosterBlob(
     if (bodyText) {
       const bodySize = Math.max(21, Math.round(width * 0.025));
       const bodyLineH = Math.round(bodySize * 1.44);
-      ctx.font = `400 ${bodySize}px ${fontStack}`;
-      ctx.fillStyle = "rgba(203, 213, 225, 0.92)";
-      for (const line of wrapLines(ctx, bodyText, maxW, 4)) {
-        ctx.fillText(line, pad + barGap, y);
-        y += bodyLineH;
-      }
+      drawRichBodyLines(
+        ctx,
+        bodyText,
+        pad + barGap,
+        y,
+        maxW,
+        bodySize,
+        bodyLineH,
+        4,
+        fontStack,
+        "rgba(203, 213, 225, 0.92)"
+      );
     }
 
     const fSize = Math.max(16, Math.round(width * 0.018));
@@ -543,12 +755,18 @@ export async function renderPosterBlob(
     if (bodyText) {
       const bodySize = Math.max(22, Math.round(width * 0.025));
       const bodyLineH = Math.round(bodySize * 1.42);
-      ctx.font = `400 ${bodySize}px ${fontStack}`;
-      ctx.fillStyle = "rgba(226, 232, 240, 0.92)";
-      for (const line of wrapLines(ctx, bodyText, maxTextW, 5)) {
-        ctx.fillText(line, pad, cursorY);
-        cursorY += bodyLineH;
-      }
+      drawRichBodyLines(
+        ctx,
+        bodyText,
+        pad,
+        cursorY,
+        maxTextW,
+        bodySize,
+        bodyLineH,
+        5,
+        fontStack,
+        "rgba(226, 232, 240, 0.92)"
+      );
     }
 
     const footerSize = Math.max(17, Math.round(width * 0.019));

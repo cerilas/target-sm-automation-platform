@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { LayoutTemplate, Loader2, X } from "lucide-react";
+import { Bold, Italic, LayoutTemplate, Loader2, Underline, X } from "lucide-react";
 import {
   generateBrandedPosterSet,
+  parseRichSegments,
   type PosterTemplateId,
 } from "@/lib/brand-studio";
 import type { UploadedPhoto } from "@/lib/types";
@@ -52,6 +53,56 @@ const TEMPLATES: Array<{
   },
 ];
 
+function RichBodyPreview({
+  text,
+  className,
+}: {
+  text: string;
+  className: string;
+}) {
+  const lines = text.split(/\r?\n/);
+  return (
+    <p className={className}>
+      {lines.map((line, li) => (
+        <span key={li}>
+          {parseRichSegments(line).map((seg, si) => {
+            if (seg.bold && seg.italic) {
+              return (
+                <strong key={si} className="font-bold italic">
+                  {seg.text}
+                </strong>
+              );
+            }
+            if (seg.bold) {
+              return (
+                <strong key={si} className="font-bold">
+                  {seg.text}
+                </strong>
+              );
+            }
+            if (seg.italic) {
+              return (
+                <em key={si} className="italic">
+                  {seg.text}
+                </em>
+              );
+            }
+            if (seg.underline) {
+              return (
+                <span key={si} className="underline underline-offset-2">
+                  {seg.text}
+                </span>
+              );
+            }
+            return <span key={si}>{seg.text}</span>;
+          })}
+          {li < lines.length - 1 && <br />}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 export function PosterGeneratorModal({
   open,
   defaultCategory,
@@ -64,6 +115,50 @@ export function PosterGeneratorModal({
 }: PosterGeneratorModalProps) {
   const baseId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const bodyTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const applyBodyFormat = (marker: "**" | "*" | "__", placeholder: string) => {
+    const el = bodyTextareaRef.current;
+    if (!el) return;
+    const start = el.selectionStart ?? body.length;
+    const end = el.selectionEnd ?? body.length;
+    const selected = body.slice(start, end);
+    const mLen = marker.length;
+
+    let nextValue: string;
+    let nextStart: number;
+    let nextEnd: number;
+
+    if (
+      selected.length > mLen * 2 &&
+      selected.startsWith(marker) &&
+      selected.endsWith(marker)
+    ) {
+      // Unwrap if already wrapped
+      const inner = selected.slice(mLen, -mLen);
+      nextValue = body.slice(0, start) + inner + body.slice(end);
+      nextStart = start;
+      nextEnd = start + inner.length;
+    } else if (selected.length > 0) {
+      nextValue =
+        body.slice(0, start) + `${marker}${selected}${marker}` + body.slice(end);
+      nextStart = start + mLen;
+      nextEnd = end + mLen;
+    } else {
+      nextValue =
+        body.slice(0, start) +
+        `${marker}${placeholder}${marker}` +
+        body.slice(end);
+      nextStart = start + mLen;
+      nextEnd = start + mLen + placeholder.length;
+    }
+
+    setBody(nextValue);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(nextStart, nextEnd);
+    });
+  };
 
   const [category, setCategory] = useState(defaultCategory);
   const [headline, setHeadline] = useState(defaultHeadline);
@@ -197,9 +292,10 @@ export function PosterGeneratorModal({
                   </p>
                   <div className="h-px bg-slate-200" />
                   {body && (
-                    <p className="text-[11px] text-slate-600 leading-relaxed line-clamp-3">
-                      {body}
-                    </p>
+                    <RichBodyPreview
+                      text={body}
+                      className="text-[11px] text-slate-600 leading-relaxed line-clamp-3"
+                    />
                   )}
                 </div>
 
@@ -237,9 +333,10 @@ export function PosterGeneratorModal({
                       {headline || "Başlık burada görünecek"}
                     </p>
                     {body && (
-                      <p className="text-[10px] text-slate-600 leading-relaxed line-clamp-3">
-                        {body}
-                      </p>
+                      <RichBodyPreview
+                        text={body}
+                        className="text-[10px] text-slate-600 leading-relaxed line-clamp-3"
+                      />
                     )}
                   </div>
                   <p className="text-[9px] font-semibold text-slate-500 truncate relative z-10">
@@ -281,9 +378,10 @@ export function PosterGeneratorModal({
                       {headline || "Başlık burada görünecek"}
                     </p>
                     {body && (
-                      <p className="text-[10px] text-slate-300 leading-relaxed line-clamp-3">
-                        {body}
-                      </p>
+                      <RichBodyPreview
+                        text={body}
+                        className="text-[10px] text-slate-300 leading-relaxed line-clamp-3"
+                      />
                     )}
                   </div>
                 </div>
@@ -324,9 +422,10 @@ export function PosterGeneratorModal({
                   </p>
                   <div className="w-8 h-1 rounded bg-[#E30613]" />
                   {body && (
-                    <p className="text-[11px] leading-relaxed line-clamp-3 text-slate-200">
-                      {body}
-                    </p>
+                    <RichBodyPreview
+                      text={body}
+                      className="text-[11px] leading-relaxed line-clamp-3 text-slate-200"
+                    />
                   )}
                 </div>
 
@@ -421,20 +520,69 @@ export function PosterGeneratorModal({
             </div>
 
             <div>
-              <label
-                htmlFor={`${baseId}-body`}
-                className="block text-xs font-medium text-slate-700 mb-1"
-              >
-                Kısa Açıklama / Alt Metin
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <label
+                  htmlFor={`${baseId}-body`}
+                  className="block text-xs font-medium text-slate-700"
+                >
+                  Kısa Açıklama / Alt Metin
+                </label>
+                <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-0.5">
+                  <button
+                    type="button"
+                    onClick={() => applyBodyFormat("**", "kalın metin")}
+                    title="Kalın (**metin** · Ctrl/Cmd+B)"
+                    className="inline-flex items-center justify-center w-6 h-6 rounded text-slate-700 hover:bg-white hover:text-[#14284B] cursor-pointer transition-colors"
+                  >
+                    <Bold className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyBodyFormat("*", "italik metin")}
+                    title="İtalik (*metin* · Ctrl/Cmd+I)"
+                    className="inline-flex items-center justify-center w-6 h-6 rounded text-slate-700 hover:bg-white hover:text-[#14284B] cursor-pointer transition-colors"
+                  >
+                    <Italic className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyBodyFormat("__", "altı çizili")}
+                    title="Altı Çizili (__metin__ · Ctrl/Cmd+U)"
+                    className="inline-flex items-center justify-center w-6 h-6 rounded text-slate-700 hover:bg-white hover:text-[#14284B] cursor-pointer transition-colors"
+                  >
+                    <Underline className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
               <textarea
+                ref={bodyTextareaRef}
                 id={`${baseId}-body`}
-                rows={2}
+                rows={3}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
-                placeholder="Örn: Teknoloji tabanlı iş fikri olan akademisyen ve girişimciler için son başvuru 30 Aralık."
+                onKeyDown={(e) => {
+                  if (!(e.metaKey || e.ctrlKey)) return;
+                  const k = e.key.toLowerCase();
+                  if (k === "b") {
+                    e.preventDefault();
+                    applyBodyFormat("**", "kalın metin");
+                  } else if (k === "i") {
+                    e.preventDefault();
+                    applyBodyFormat("*", "italik metin");
+                  } else if (k === "u") {
+                    e.preventDefault();
+                    applyBodyFormat("__", "altı çizili");
+                  }
+                }}
+                placeholder="Örn: Başvurular **30 Aralık** tarihine kadar *çevrimiçi* olarak alınacaktır."
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm resize-y"
               />
+              <p className="mt-1 text-[11px] text-slate-400">
+                Metni seçip araç çubuğunu kullanın veya{" "}
+                <code className="text-slate-600">**kalın**</code>,{" "}
+                <code className="text-slate-600">*italik*</code>,{" "}
+                <code className="text-slate-600">__altı çizili__</code> yazın.
+              </p>
             </div>
 
             <div>
