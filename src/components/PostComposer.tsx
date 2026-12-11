@@ -4,10 +4,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   Award,
   Building2,
   Check,
   CheckCircle2,
+  Crop,
   Handshake,
   ImagePlus,
   Info,
@@ -22,6 +24,11 @@ import {
 } from "lucide-react";
 import { PlatformVariantEditor } from "@/components/PlatformVariantEditor";
 import { LocationPicker } from "@/components/LocationPicker";
+import { ImageCropModal } from "@/components/ImageCropModal";
+import {
+  analyzeImageQuality,
+  autoPreparePlatformCrops,
+} from "@/lib/image-tools";
 import {
   getServiceMeta,
   normalizeServiceKey,
@@ -59,6 +66,11 @@ export function PostComposer() {
   const [answersMap, setAnswersMap] = useState<Record<string, string>>({});
   const [photos, setPhotos] = useState<UploadedPhoto[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [editingPhoto, setEditingPhoto] = useState<{
+    photo: UploadedPhoto;
+    service?: string;
+  } | null>(null);
+  const [photoAdvice, setPhotoAdvice] = useState<string | null>(null);
 
   const [locationName, setLocationName] = useState(
     "Gaziantep Üniversitesi TARGET TTO"
@@ -177,7 +189,31 @@ export function PostComposer() {
       }
 
       if (Array.isArray(data.photos)) {
-        setPhotos((prev) => [...prev, ...data.photos]);
+        const services = getActiveServices();
+        const enriched: UploadedPhoto[] = [];
+
+        for (const rawPhoto of data.photos as UploadedPhoto[]) {
+          try {
+            const quality = await analyzeImageQuality(rawPhoto.url);
+            const platformCrops = await autoPreparePlatformCrops(
+              rawPhoto,
+              services,
+              quality
+            );
+            enriched.push({
+              ...rawPhoto,
+              width: quality.width,
+              height: quality.height,
+              quality,
+              platformCrops,
+            });
+          } catch {
+            enriched.push(rawPhoto);
+          }
+        }
+
+        setPhotos((prev) => [...prev, ...enriched]);
+        setPhotoAdvice(null);
       }
     } catch (err) {
       setFeedback({
@@ -269,6 +305,7 @@ export function PostComposer() {
       if (!locationName && data.suggestedLocation) {
         setLocationName(data.suggestedLocation);
       }
+      setPhotoAdvice(data.photoAdvice || null);
 
       setFeedback({
         type: "success",
@@ -505,34 +542,148 @@ export function PostComposer() {
             </div>
 
             {photos.length > 0 && (
-              <ul className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                {photos.map((photo) => (
-                  <li
-                    key={photo.id}
-                    className="relative group rounded-xl overflow-hidden border border-slate-200 aspect-4/3 bg-slate-100"
-                  >
-                    <img
-                      src={photo.url}
-                      alt={photo.originalName}
-                      width={240}
-                      height={180}
-                      className="w-full h-full object-cover"
+              <div className="space-y-3">
+                <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {photos.map((photo) => {
+                    const q = photo.quality;
+                    const badgeColor =
+                      q?.status === "poor"
+                        ? "bg-red-600 text-white"
+                        : q?.status === "warning"
+                          ? "bg-amber-500 text-white"
+                          : "bg-emerald-600 text-white";
+                    const badgeLabel =
+                      q?.status === "poor"
+                        ? "Kalite Düşük"
+                        : q?.status === "warning"
+                          ? "Ayar Önerilir"
+                          : "Uygun";
+
+                    return (
+                      <li
+                        key={photo.id}
+                        className="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 flex flex-col"
+                      >
+                        <div className="relative aspect-4/3">
+                          <img
+                            src={photo.url}
+                            alt={photo.originalName}
+                            width={240}
+                            height={180}
+                            className="w-full h-full object-cover"
+                          />
+                          {q && (
+                            <span
+                              className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold shadow-2xs ${badgeColor}`}
+                            >
+                              {badgeLabel}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPhotos((prev) =>
+                                prev.filter((p) => p.id !== photo.id)
+                              )
+                            }
+                            aria-label={`${photo.originalName} fotoğrafını kaldır`}
+                            className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-slate-900/75 text-white hover:bg-red-600 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        <div className="bg-white px-2.5 py-1.5 border-t border-slate-200 flex items-center justify-between gap-1.5">
+                          <span className="text-[11px] text-slate-500 truncate">
+                            {photo.width && photo.height
+                              ? `${photo.width}×${photo.height}`
+                              : photo.originalName}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setEditingPhoto({ photo })}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#14284B] hover:underline shrink-0 cursor-pointer"
+                          >
+                            <Crop className="w-3 h-3" aria-hidden="true" />
+                            <span>Kırp / Ayarla</span>
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {photos.some(
+                  (p) =>
+                    p.quality &&
+                    (p.quality.status === "poor" ||
+                      p.quality.status === "warning")
+                ) && (
+                  <div className="space-y-2">
+                    {photos
+                      .filter(
+                        (p) =>
+                          p.quality &&
+                          (p.quality.status === "poor" ||
+                            p.quality.status === "warning")
+                      )
+                      .map((p) => (
+                        <div
+                          key={`warn-${p.id}`}
+                          className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-start justify-between gap-3 ${
+                            p.quality?.status === "poor"
+                              ? "border-red-200 bg-red-50 text-red-900"
+                              : "border-amber-200 bg-amber-50 text-amber-900"
+                          }`}
+                        >
+                          <div className="flex items-start gap-2">
+                            <AlertTriangle
+                              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                p.quality?.status === "poor"
+                                  ? "text-red-600"
+                                  : "text-amber-600"
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <div>
+                              <p className="font-semibold">
+                                {p.originalName}:{" "}
+                                {p.quality?.status === "poor"
+                                  ? "Görsel kalitesi düşük!"
+                                  : "Görsel kontrol önerisi"}
+                              </p>
+                              <ul className="mt-0.5 list-disc pl-4 space-y-0.5">
+                                {p.quality?.issues.map((msg, idx) => (
+                                  <li key={idx}>{msg}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setEditingPhoto({ photo: p })}
+                            className="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                          >
+                            Ayarla
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+                {photoAdvice && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertTriangle
+                      className="w-4 h-4 text-amber-600 shrink-0 mt-0.5"
+                      aria-hidden="true"
                     />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPhotos((prev) =>
-                          prev.filter((p) => p.id !== photo.id)
-                        )
-                      }
-                      aria-label={`${photo.originalName} fotoğrafını kaldır`}
-                      className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-slate-900/75 text-white hover:bg-red-600 transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                    <div>
+                      <p className="font-semibold">Görsel Değerlendirmesi</p>
+                      <p className="mt-0.5">{photoAdvice}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
@@ -835,6 +986,9 @@ export function PostComposer() {
             onChange={setVariants}
             photos={photos}
             locationName={locationName}
+            onEditPhoto={(photo, service) =>
+              setEditingPhoto({ photo, service })
+            }
           />
 
           <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs space-y-3">
@@ -999,6 +1153,19 @@ export function PostComposer() {
           </div>
         </form>
       </dialog>
+
+      <ImageCropModal
+        photo={editingPhoto?.photo || null}
+        services={getActiveServices()}
+        initialService={editingPhoto?.service}
+        onClose={() => setEditingPhoto(null)}
+        onSave={(updated) => {
+          setPhotos((prev) =>
+            prev.map((p) => (p.id === updated.id ? updated : p))
+          );
+          setEditingPhoto(null);
+        }}
+      />
     </div>
   );
 }

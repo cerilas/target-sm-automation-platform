@@ -283,12 +283,14 @@ export async function publishPostViaBuffer(params: {
     requestOrigin.replace(/\/$/, "");
   const runningOnLocalhost = isLocalhostUrl(appBaseUrl);
 
-  const publicPhotoUrls = post.photos
-    .map((p) => (p.url.startsWith("http") ? p.url : `${appBaseUrl}${p.url}`))
-    .filter((u) => !isLocalhostUrl(u));
-
-  const hasLocalOnlyPhotos =
-    post.photos.length > 0 && publicPhotoUrls.length === 0 && runningOnLocalhost;
+  const resolvePublicUrlsForService = (serviceKey: string) =>
+    post.photos
+      .map((p) => {
+        const cropUrl = p.platformCrops?.[serviceKey]?.url;
+        const chosen = cropUrl || p.url;
+        return chosen.startsWith("http") ? chosen : `${appBaseUrl}${chosen}`;
+      })
+      .filter((u) => !isLocalhostUrl(u));
 
   const results: PublishResultMap = { ...post.publishResults };
   let hasFailure = false;
@@ -296,6 +298,11 @@ export async function publishPostViaBuffer(params: {
   for (const channel of targetChannels) {
     const serviceKey = normalizeServiceKey(channel.service);
     const meta = getServiceMeta(serviceKey);
+    const publicPhotoUrls = resolvePublicUrlsForService(serviceKey);
+    const hasLocalOnlyPhotos =
+      post.photos.length > 0 &&
+      publicPhotoUrls.length === 0 &&
+      runningOnLocalhost;
     const variant =
       post.variants[serviceKey] ||
       (serviceKey === "twitter" ? post.variants["x"] : undefined) ||

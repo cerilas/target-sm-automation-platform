@@ -1,0 +1,413 @@
+import type {
+  ImageQualityReport,
+  PlatformCropInfo,
+  UploadedPhoto,
+} from "@/lib/types";
+
+export interface CropPreset {
+  id: string;
+  label: string;
+  ratio: number | null; // null = original ratio
+  targetWidth: number;
+  recommendedFor?: string[];
+}
+
+export const CROP_PRESETS: CropPreset[] = [
+  {
+    id: "1:1",
+    label: "1:1 Kare",
+    ratio: 1,
+    targetWidth: 1080,
+    recommendedFor: ["instagram", "facebook"],
+  },
+  {
+    id: "4:5",
+    label: "4:5 Dikey",
+    ratio: 4 / 5,
+    targetWidth: 1080,
+    recommendedFor: ["instagram"],
+  },
+  {
+    id: "1.91:1",
+    label: "1.91:1 Kurumsal",
+    ratio: 1.91,
+    targetWidth: 1200,
+    recommendedFor: ["linkedin", "facebook"],
+  },
+  {
+    id: "16:9",
+    label: "16:9 Geniş",
+    ratio: 16 / 9,
+    targetWidth: 1280,
+    recommendedFor: ["twitter", "linkedin"],
+  },
+  {
+    id: "original",
+    label: "Orijinal Oran",
+    ratio: null,
+    targetWidth: 1440,
+  },
+];
+
+export function getRecommendedRatioForService(
+  service: string,
+  naturalRatio: number
+): CropPreset {
+  if (service === "instagram") {
+    if (naturalRatio < 0.92) {
+      return CROP_PRESETS.find((p) => p.id === "4:5")!;
+    }
+    if (naturalRatio <= 1.25) {
+      return CROP_PRESETS.find((p) => p.id === "1:1")!;
+    }
+    if (naturalRatio <= 1.91) {
+      return CROP_PRESETS.find((p) => p.id === "original")!;
+    }
+    return CROP_PRESETS.find((p) => p.id === "1.91:1")!;
+  }
+
+  if (service === "linkedin" || service === "facebook") {
+    if (naturalRatio < 0.75) {
+      return CROP_PRESETS.find((p) => p.id === "4:5")!;
+    }
+    if (naturalRatio > 2.0) {
+      return CROP_PRESETS.find((p) => p.id === "1.91:1")!;
+    }
+    if (naturalRatio >= 1.35) {
+      return CROP_PRESETS.find((p) => p.id === "1.91:1")!;
+    }
+    return CROP_PRESETS.find((p) => p.id === "1:1")!;
+  }
+
+  if (service === "twitter") {
+    if (naturalRatio >= 1.2) {
+      return CROP_PRESETS.find((p) => p.id === "16:9")!;
+    }
+    return CROP_PRESETS.find((p) => p.id === "1:1")!;
+  }
+
+  return CROP_PRESETS.find((p) => p.id === "original")!;
+}
+
+export function loadImageElement(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Görsel tarayıcıda yüklenemedi."));
+    img.src = src;
+  });
+}
+
+export async function analyzeImageQuality(
+  src: string
+): Promise<ImageQualityReport> {
+  const img = await loadImageElement(src);
+  const width = img.naturalWidth || img.width;
+  const height = img.naturalHeight || img.height;
+  const aspectRatio = width / Math.max(1, height);
+
+  // Sample onto a small canvas to evaluate brightness, contrast & sharpness (Laplacian variance)
+  const sampleMax = 320;
+  const scale = Math.min(1, sampleMax / Math.max(width, height));
+  const sw = Math.max(16, Math.round(width * scale));
+  const sh = Math.max(16, Math.round(height * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = sw;
+  canvas.height = sh;
+  const ctx = canvas.getContext("2d");
+
+  let avgBrightness = 128;
+  let sharpness = 80;
+  let contrastStd = 45;
+
+  if (ctx) {
+    ctx.drawImage(img, 0, 0, sw, sh);
+    const data = ctx.getImageData(0, 0, sw, sh).data;
+    const gray = new Float32Array(sw * sh);
+
+    let sum = 0;
+    for (let i = 0; i < sw * sh; i++) {
+      const idx = i * 4;
+      const lum =
+        0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      gray[i] = lum;
+      sum += lum;
+    }
+    avgBrightness = sum / (sw * sh);
+
+    let varSum = 0;
+    for (let i = 0; i < sw * sh; i++) {
+      const d = gray[i] - avgBrightness;
+      varSum += d * d;
+    }
+    contrastStd = Math.sqrt(varSum / (sw * sh));
+
+    // Discrete 4-neighbor Laplacian variance as blur metric
+    let lapSum = 0;
+    let lapSqSum = 0;
+    let lapCount = 0;
+    for (let y = 1; y < sh - 1; y++) {
+      for (let x = 1; x < sw - 1; x++) {
+        const c = y * sw + x;
+        const lap =
+          gray[c - 1] +
+          gray[c + 1] +
+          gray[c - sw] +
+          gray[c + sw] -
+          4 * gray[c];
+        lapSum += lap;
+        lapSqSum += lap * lap;
+        lapCount++;
+      }
+    }
+    if (lapCount > 0) {
+      const meanLap = lapSum / lapCount;
+      sharpness = lapSqSum / lapCount - meanLap * meanLap;
+    }
+  }
+
+  const issues: string[] = [];
+  let score = 100;
+  let status: "good" | "warning" | "poor" = "good";
+
+  if (width < 480 || height < 480) {
+    score -= 55;
+    status = "poor";
+    issues.push(
+      `Çözünürlük çok düşük (${width}×${height} px). Sosyal medyada bulanık ve pikselli görünür; lütfen daha yüksek kaliteli fotoğraf yükleyin.`
+    );
+  } else if (width < 800 || height < 600) {
+    score -= 22;
+    if (status === "good") status = "warning";
+    issues.push(
+      `Çözünürlük orta seviyede (${width}×${height} px). Mümkünse orijinal kamera fotoğrafı kullanın.`
+    );
+  }
+
+  if (sharpness < 22 && contrastStd < 30) {
+    score -= 45;
+    status = "poor";
+    issues.push(
+      "Fotoğraf aşırı bulanık veya odak dışı görünüyor. Net bir kare seçmeniz önerilir."
+    );
+  } else if (sharpness < 32 && contrastStd >= 30) {
+    score -= 18;
+    if (status === "good") status = "warning";
+    issues.push("Fotoğraf hafif bulanık olabilir; önizlemeden netliği kontrol edin.");
+  }
+
+  if (avgBrightness < 32) {
+    score -= 35;
+    status = "poor";
+    issues.push(
+      "Fotoğraf çok karanlık. 'Otomatik İyileştir' seçeneğini açabilir veya daha aydınlık bir fotoğraf yükleyebilirsiniz."
+    );
+  } else if (avgBrightness < 55) {
+    score -= 15;
+    if (status === "good") status = "warning";
+    issues.push("Işık biraz düşük görünüyor; 'Otomatik İyileştir' ile aydınlatabilirsiniz.");
+  } else if (avgBrightness > 235) {
+    score -= 22;
+    if (status === "good") status = "warning";
+    issues.push("Fotoğraf aşırı parlak veya ışık patlamalı görünüyor.");
+  }
+
+  if (aspectRatio < 0.78 || aspectRatio > 1.92) {
+    score -= 12;
+    if (status === "good") status = "warning";
+    issues.push(
+      "Oran Instagram için sınır dışında; platformlara göre otomatik kırpma uygulandı (isterseniz Düzenle ile ayarlayabilirsiniz)."
+    );
+  }
+
+  if (contrastStd < 14) {
+    score -= 35;
+    status = "poor";
+    issues.push("Fotoğraf çok soluk veya tek renk görünüyor.");
+  }
+
+  return {
+    width,
+    height,
+    aspectRatio: Number(aspectRatio.toFixed(2)),
+    sharpness: Math.round(sharpness),
+    brightness: Math.round(avgBrightness),
+    score: Math.max(0, Math.min(100, score)),
+    status,
+    issues,
+  };
+}
+
+export interface CropRenderOptions {
+  src: string;
+  targetRatio: number | null;
+  targetWidth: number;
+  zoom?: number; // >= 1
+  offsetX?: number; // -1 to 1 (0 = centered)
+  offsetY?: number; // -1 to 1 (0 = centered, negative = shift crop up towards faces)
+  enhance?: boolean;
+}
+
+export async function renderCroppedBlob(opts: CropRenderOptions): Promise<{
+  blob: Blob;
+  width: number;
+  height: number;
+}> {
+  const img = await loadImageElement(opts.src);
+  const nw = img.naturalWidth || img.width;
+  const nh = img.naturalHeight || img.height;
+  const naturalRatio = nw / Math.max(1, nh);
+
+  const desiredRatio = opts.targetRatio ?? naturalRatio;
+  const zoom = Math.max(1, opts.zoom ?? 1);
+
+  // Base crop box at zoom=1 fitting inside natural image
+  let baseW = nw;
+  let baseH = nh;
+  if (naturalRatio > desiredRatio) {
+    baseH = nh;
+    baseW = nh * desiredRatio;
+  } else {
+    baseW = nw;
+    baseH = nw / desiredRatio;
+  }
+
+  const cropW = baseW / zoom;
+  const cropH = baseH / zoom;
+
+  const maxShiftX = Math.max(0, (nw - cropW) / 2);
+  const maxShiftY = Math.max(0, (nh - cropH) / 2);
+
+  const ox = Math.max(-1, Math.min(1, opts.offsetX ?? 0));
+  const oy = Math.max(-1, Math.min(1, opts.offsetY ?? 0));
+
+  const sx = Math.max(0, Math.min(nw - cropW, (nw - cropW) / 2 + ox * maxShiftX));
+  const sy = Math.max(0, Math.min(nh - cropH, (nh - cropH) / 2 + oy * maxShiftY));
+
+  const outW = Math.min(Math.max(640, opts.targetWidth), Math.max(1080, Math.round(cropW)));
+  const outH = Math.round(outW / desiredRatio);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Görsel işleme tuvali oluşturulamadı.");
+  }
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  if (opts.enhance) {
+    ctx.filter = "brightness(1.09) contrast(1.08) saturate(1.08)";
+  }
+
+  ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, outW, outH);
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("Görsel dışa aktarılamadı."))),
+      "image/jpeg",
+      0.92
+    );
+  });
+
+  return { blob, width: outW, height: outH };
+}
+
+export async function uploadBlobAsPhoto(
+  blob: Blob,
+  filename: string
+): Promise<UploadedPhoto> {
+  const formData = new FormData();
+  formData.append("files", new File([blob], filename, { type: "image/jpeg" }));
+
+  const res = await fetch("/api/upload", {
+    method: "POST",
+    body: formData,
+  });
+  const data = await res.json();
+  if (!res.ok || !Array.isArray(data.photos) || !data.photos[0]) {
+    throw new Error(data.error || "Kırpılan görsel yüklenemedi.");
+  }
+  return data.photos[0] as UploadedPhoto;
+}
+
+export async function autoPreparePlatformCrops(
+  photo: UploadedPhoto,
+  services: string[],
+  quality: ImageQualityReport
+): Promise<Record<string, PlatformCropInfo>> {
+  const uniqueServices = Array.from(new Set(services));
+  const crops: Record<string, PlatformCropInfo> = {};
+
+  // Automatically brighten very dark photos during platform preparation
+  const autoEnhance = quality.brightness < 55;
+
+  // Cache rendered blobs by ratioId+enhance so identical ratios (e.g. LinkedIn & Facebook both 1.91:1) upload only once
+  const cache = new Map<string, PlatformCropInfo>();
+
+  for (const svc of uniqueServices) {
+    const preset = getRecommendedRatioForService(svc, quality.aspectRatio);
+    const cacheKey = `${preset.id}-${autoEnhance}`;
+
+    if (cache.has(cacheKey)) {
+      crops[svc] = cache.get(cacheKey)!;
+      continue;
+    }
+
+    // Skip re-rendering only if original ratio is valid AND no enhancement needed AND dimensions are already neat
+    if (
+      preset.id === "original" &&
+      !autoEnhance &&
+      quality.width <= 1800 &&
+      quality.height <= 1800
+    ) {
+      const info: PlatformCropInfo = {
+        url: photo.url,
+        filename: photo.filename,
+        width: quality.width,
+        height: quality.height,
+        ratioId: "original",
+        ratioLabel: "Orijinal",
+        enhanced: false,
+      };
+      crops[svc] = info;
+      cache.set(cacheKey, info);
+      continue;
+    }
+
+    // Slight upward bias (-0.25) on portrait/vertical crops so heads aren't cut off
+    const rendered = await renderCroppedBlob({
+      src: photo.url,
+      targetRatio: preset.ratio,
+      targetWidth: preset.targetWidth,
+      zoom: 1,
+      offsetX: 0,
+      offsetY: quality.aspectRatio < 1 ? -0.25 : 0,
+      enhance: autoEnhance,
+    });
+
+    const baseName = photo.originalName.replace(/\.[^.]+$/, "");
+    const uploaded = await uploadBlobAsPhoto(
+      rendered.blob,
+      `${baseName}-${svc}-${preset.id.replace(":", "x")}.jpg`
+    );
+
+    const info: PlatformCropInfo = {
+      url: uploaded.url,
+      filename: uploaded.filename,
+      width: rendered.width,
+      height: rendered.height,
+      ratioId: preset.id,
+      ratioLabel: preset.label,
+      enhanced: autoEnhance,
+    };
+    crops[svc] = info;
+    cache.set(cacheKey, info);
+  }
+
+  return crops;
+}

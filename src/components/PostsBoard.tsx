@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
+  AlertTriangle,
   Check,
   CheckCircle2,
+  Crop,
   ExternalLink,
   Loader2,
   MapPin,
@@ -21,6 +23,7 @@ import {
 import { PlatformVariantEditor } from "@/components/PlatformVariantEditor";
 import { LocationPicker } from "@/components/LocationPicker";
 import { CustomSelect } from "@/components/CustomSelect";
+import { ImageCropModal } from "@/components/ImageCropModal";
 import {
   getServiceMeta,
   normalizeServiceKey,
@@ -30,6 +33,7 @@ import {
   type PostRecord,
   type PostStatus,
   type PostTypeItem,
+  type UploadedPhoto,
 } from "@/lib/types";
 
 const FILTER_OPTIONS: Array<{ id: "all" | PostStatus; label: string }> = [
@@ -82,6 +86,10 @@ export function PostsBoard() {
   const [activePost, setActivePost] = useState<PostRecord | null>(null);
   const [revisionNote, setRevisionNote] = useState("");
   const [geminiConfigured, setGeminiConfigured] = useState<boolean>(false);
+  const [editingPhoto, setEditingPhoto] = useState<{
+    photo: UploadedPhoto;
+    service?: string;
+  } | null>(null);
 
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
@@ -201,6 +209,7 @@ export function PostsBoard() {
     try {
       const payload = {
         title: activePost.title,
+        photos: activePost.photos,
         locationName: activePost.locationName,
         locationLat: activePost.locationLat,
         locationLng: activePost.locationLng,
@@ -723,6 +732,105 @@ export function PostsBoard() {
                 )}
 
                 <div className="space-y-4 pt-1">
+                  {activePost.photos.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium text-slate-700">
+                        Yüklenen Fotoğraflar ({activePost.photos.length})
+                      </p>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {activePost.photos.map((photo) => {
+                          const q = photo.quality;
+                          return (
+                            <div
+                              key={photo.id}
+                              className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex flex-col"
+                            >
+                              <div className="relative aspect-4/3">
+                                <img
+                                  src={photo.url}
+                                  alt={photo.originalName}
+                                  width={220}
+                                  height={165}
+                                  className="w-full h-full object-cover"
+                                />
+                                {q && (
+                                  <span
+                                    className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${
+                                      q.status === "poor"
+                                        ? "bg-red-600 text-white"
+                                        : q.status === "warning"
+                                          ? "bg-amber-500 text-white"
+                                          : "bg-emerald-600 text-white"
+                                    }`}
+                                  >
+                                    {q.status === "poor"
+                                      ? "Kalite Düşük"
+                                      : q.status === "warning"
+                                        ? "Ayar Önerilir"
+                                        : "Uygun"}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="bg-white px-2.5 py-1.5 border-t border-slate-200 flex items-center justify-between gap-1">
+                                <span className="text-[11px] text-slate-500 truncate">
+                                  {photo.width && photo.height
+                                    ? `${photo.width}×${photo.height}`
+                                    : photo.originalName}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingPhoto({ photo })}
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#14284B] hover:underline shrink-0 cursor-pointer"
+                                >
+                                  <Crop className="w-3 h-3" aria-hidden="true" />
+                                  <span>Kırp / Ayarla</span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {activePost.photos.some(
+                        (p) =>
+                          p.quality &&
+                          (p.quality.status === "poor" ||
+                            p.quality.status === "warning")
+                      ) && (
+                        <div className="space-y-1.5">
+                          {activePost.photos
+                            .filter(
+                              (p) =>
+                                p.quality &&
+                                (p.quality.status === "poor" ||
+                                  p.quality.status === "warning")
+                            )
+                            .map((p) => (
+                              <div
+                                key={`mgr-warn-${p.id}`}
+                                className={`rounded-xl border px-3 py-2 text-xs flex items-start gap-2 ${
+                                  p.quality?.status === "poor"
+                                    ? "border-red-200 bg-red-50 text-red-900"
+                                    : "border-amber-200 bg-amber-50 text-amber-900"
+                                }`}
+                              >
+                                <AlertTriangle
+                                  className="w-4 h-4 shrink-0 mt-0.5"
+                                  aria-hidden="true"
+                                />
+                                <div>
+                                  <span className="font-semibold">
+                                    {p.originalName}:
+                                  </span>{" "}
+                                  {p.quality?.issues.join(" ")}
+                                </div>
+                              </div>
+                            ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <LocationPicker
                     locationName={activePost.locationName}
                     onChange={(loc) =>
@@ -801,6 +909,9 @@ export function PostsBoard() {
                 }
                 photos={activePost.photos}
                 locationName={activePost.locationName}
+                onEditPhoto={(photo, service) =>
+                  setEditingPhoto({ photo, service })
+                }
               />
 
               {/* Delivery Results */}
@@ -1123,6 +1234,30 @@ export function PostsBoard() {
           </button>
         </div>
       </dialog>
+      <ImageCropModal
+        photo={editingPhoto?.photo || null}
+        services={Array.from(
+          new Set(
+            channels.length > 0
+              ? channels.map((c) => normalizeServiceKey(c.service))
+              : ["linkedin", "instagram", "facebook"]
+          )
+        )}
+        initialService={editingPhoto?.service}
+        onClose={() => setEditingPhoto(null)}
+        onSave={async (updatedPhoto) => {
+          if (!activePost) return;
+          const nextPhotos = activePost.photos.map((p) =>
+            p.id === updatedPhoto.id ? updatedPhoto : p
+          );
+          setActivePost({ ...activePost, photos: nextPhotos });
+          setEditingPhoto(null);
+          await handlePatchPost(
+            { photos: nextPhotos },
+            "Mecraya özel görsel kırpmaları kaydedildi."
+          );
+        }}
+      />
     </div>
   );
 }

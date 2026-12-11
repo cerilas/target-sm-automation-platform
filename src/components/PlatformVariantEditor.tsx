@@ -19,6 +19,7 @@ interface PlatformVariantEditorProps {
   photos?: UploadedPhoto[];
   locationName?: string;
   readOnly?: boolean;
+  onEditPhoto?: (photo: UploadedPhoto, service: string) => void;
 }
 
 const EMPTY_VARIANT: PlatformVariant = { text: "", hashtags: [] };
@@ -31,6 +32,7 @@ export function PlatformVariantEditor({
   photos = [],
   locationName = "",
   readOnly = false,
+  onEditPhoto,
 }: PlatformVariantEditorProps) {
   const baseId = useId();
 
@@ -414,18 +416,42 @@ export function PlatformVariantEditor({
                     </div>
 
                     {photos.length > 0 && (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                        {photos.slice(0, 3).map((photo) => (
-                          <img
-                            key={photo.id}
-                            src={photo.url}
-                            alt={photo.originalName}
-                            width={320}
-                            height={220}
-                            loading="lazy"
-                            className="w-full h-24 object-cover rounded-lg border border-slate-200 bg-slate-100"
-                          />
-                        ))}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {photos.slice(0, 3).map((photo) => {
+                          const crop = photo.platformCrops?.[tab.service];
+                          const displayUrl = crop?.url || photo.url;
+                          return (
+                            <div
+                              key={photo.id}
+                              className="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-100"
+                            >
+                              <img
+                                src={displayUrl}
+                                alt={photo.originalName}
+                                width={320}
+                                height={220}
+                                loading="lazy"
+                                className="w-full h-28 object-cover"
+                              />
+                              <div className="absolute inset-x-0 bottom-0 px-1.5 py-1 bg-slate-900/65 text-[10px] text-white flex items-center justify-between gap-1">
+                                <span className="truncate">
+                                  {crop?.ratioLabel || "Orijinal"}
+                                </span>
+                                {onEditPhoto && !readOnly && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onEditPhoto(photo, tab.service)
+                                    }
+                                    className="underline font-medium shrink-0 cursor-pointer"
+                                  >
+                                    Ayarla
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
 

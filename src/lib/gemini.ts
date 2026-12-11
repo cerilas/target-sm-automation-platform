@@ -30,6 +30,7 @@ export interface GenerationInput {
 export interface GenerationOutput {
   title: string;
   suggestedLocation: string;
+  photoAdvice?: string;
   variants: PlatformVariants;
   modelUsed: string;
   isDemo?: boolean;
@@ -240,13 +241,18 @@ YÖNETİCİ REVİZE TALEBİ (Bu talimatı tüm platform metinlerine eksiksiz uyg
             type: "string",
             description: "Paylaşım için önerilen kurum veya mekan konumu",
           },
+          photoAdvice: {
+            type: "string",
+            description:
+              "Yüklenen fotoğraflarda ciddi bir kalite, netlik, ters durma, ışık veya kadraj sorunu varsa tek cümlelik Türkçe uyarı yaz; fotoğraf uygunsa boş string döndür.",
+          },
           variants: {
             type: "object",
             properties: variantProperties,
             required: activeServices,
           },
         },
-        required: ["title", "suggestedLocation", "variants"],
+        required: ["title", "suggestedLocation", "photoAdvice", "variants"],
       },
     },
   });
@@ -271,6 +277,7 @@ YÖNETİCİ REVİZE TALEBİ (Bu talimatı tüm platform metinlerine eksiksiz uyg
       params.locationName?.trim() ||
       String(parsed.suggestedLocation || "").trim() ||
       "Gaziantep Üniversitesi TARGET TTO",
+    photoAdvice: String(parsed.photoAdvice || "").trim() || undefined,
     variants: outVariants,
     modelUsed: model,
   };

@@ -33,6 +33,28 @@ export interface PostAnswer {
   value: string;
 }
 
+export interface ImageQualityReport {
+  width: number;
+  height: number;
+  aspectRatio: number;
+  sharpness: number;
+  brightness: number;
+  score: number;
+  status: "good" | "warning" | "poor";
+  issues: string[];
+  autoAdjusted?: boolean;
+}
+
+export interface PlatformCropInfo {
+  url: string;
+  filename: string;
+  width: number;
+  height: number;
+  ratioId: string;
+  ratioLabel: string;
+  enhanced?: boolean;
+}
+
 export interface UploadedPhoto {
   id: string;
   url: string;
@@ -40,6 +62,10 @@ export interface UploadedPhoto {
   originalName: string;
   mimeType: string;
   size: number;
+  width?: number;
+  height?: number;
+  quality?: ImageQualityReport;
+  platformCrops?: Record<string, PlatformCropInfo>;
 }
 
 export interface PlatformVariant {
