@@ -327,10 +327,10 @@ export function ImageCropModal({
         if (!saving) onClose();
       }}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="m-auto w-[calc(100%-1.5rem)] max-w-2xl rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl overflow-hidden"
+      className="mt-auto mb-0 sm:m-auto w-full sm:w-[calc(100%-1.5rem)] max-w-2xl max-h-[92dvh] rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl overflow-hidden open:flex flex-col"
     >
       {/* Modal Header */}
-      <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200/80 bg-slate-50/70">
+      <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/80 bg-slate-50/70 shrink-0">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#14284B]/10 text-[#14284B]">
             <Crop className="w-4 h-4" aria-hidden="true" />
@@ -358,7 +358,7 @@ export function ImageCropModal({
         </button>
       </div>
 
-      <div className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+      <div className="p-4 sm:p-5 space-y-4 flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {/* Quality Warning / Status Banner */}
         {quality && (
           <div
@@ -460,9 +460,9 @@ export function ImageCropModal({
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               style={{
-                width: `${frameDisplayWidth}px`,
-                height: `${frameDisplayHeight}px`,
-                maxWidth: "100%",
+                width: "100%",
+                maxWidth: `${frameDisplayWidth}px`,
+                aspectRatio: `${frameRatio}`,
               }}
               className="relative overflow-hidden rounded-xl border-2 border-[#14284B] bg-slate-900 shadow-md cursor-grab active:cursor-grabbing select-none touch-none"
             >
@@ -709,12 +709,12 @@ export function ImageCropModal({
       </div>
 
       {/* Modal Footer */}
-      <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-200/80 bg-slate-50/70">
+      <div className="flex items-center justify-end gap-2 px-4 sm:px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-3.5 border-t border-slate-200/80 bg-slate-50/70 shrink-0">
         <button
           type="button"
           onClick={onClose}
           disabled={saving}
-          className="min-h-9 px-4 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+          className="min-h-11 sm:min-h-9 px-4 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
         >
           Vazgeç
         </button>
@@ -722,7 +722,7 @@ export function ImageCropModal({
           type="button"
           disabled={saving}
           onClick={handleSaveAll}
-          className="inline-flex items-center gap-2 min-h-9 px-5 rounded-xl bg-[#14284B] hover:bg-[#1C3664] disabled:opacity-60 text-white text-xs font-medium cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 flex-1 sm:flex-initial min-h-11 sm:min-h-9 px-5 rounded-xl bg-[#14284B] hover:bg-[#1C3664] disabled:opacity-60 text-white text-xs font-medium cursor-pointer"
         >
           {saving ? (
             <>

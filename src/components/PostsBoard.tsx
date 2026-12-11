@@ -462,7 +462,7 @@ export function PostsBoard() {
 
       {/* Status Filter Bar */}
       <search aria-label="Paylaşım durumu filtresi">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
           {FILTER_OPTIONS.map((opt) => {
             const count =
               opt.id === "all"

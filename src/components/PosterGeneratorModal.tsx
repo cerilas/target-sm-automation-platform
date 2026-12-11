@@ -252,9 +252,9 @@ export function PosterGeneratorModal({
         if (!creating) onClose();
       }}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="m-auto w-[calc(100%-1.5rem)] max-w-3xl rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl overflow-hidden"
+      className="mt-auto mb-0 sm:m-auto w-full sm:w-[calc(100%-1.5rem)] max-w-3xl max-h-[92dvh] rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl overflow-hidden open:flex flex-col"
     >
-      <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200/80 bg-slate-50/70">
+      <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/80 bg-slate-50/70 shrink-0">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#14284B]/10 text-[#14284B]">
             <LayoutTemplate className="w-4 h-4" aria-hidden="true" />
@@ -283,12 +283,12 @@ export function PosterGeneratorModal({
         </button>
       </div>
 
-      <form onSubmit={handleGeneratePoster}>
-        <div className="p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-start max-h-[78vh] overflow-y-auto">
+      <form onSubmit={handleGeneratePoster} className="flex flex-col min-h-0 flex-1">
+        <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-start flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {/* Live Poster Preview Card */}
           <div className="md:col-span-5 flex flex-col items-center gap-2">
             {template === "editorial" && (
-              <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-md relative flex flex-col justify-between p-5">
+              <div className="w-full max-w-[235px] sm:max-w-[290px] aspect-square rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-md relative flex flex-col justify-between p-4 sm:p-5">
                 <img
                   src="/gaun-logo.png"
                   alt=""
@@ -336,7 +336,7 @@ export function PosterGeneratorModal({
             )}
 
             {template === "split" && (
-              <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-md flex">
+              <div className="w-full max-w-[235px] sm:max-w-[290px] aspect-square rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-md flex">
                 <div className="w-[26%] bg-gradient-to-b from-[#0E1D38] to-[#183361] p-2.5 flex flex-col justify-between">
                   <img
                     src="/target-logo-white.png"
@@ -378,7 +378,7 @@ export function PosterGeneratorModal({
             )}
 
             {template === "spotlight" && (
-              <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-slate-800 bg-gradient-to-br from-[#111827] to-[#1E293B] text-white overflow-hidden shadow-md relative flex flex-col justify-between p-5">
+              <div className="w-full max-w-[235px] sm:max-w-[290px] aspect-square rounded-2xl border border-slate-800 bg-gradient-to-br from-[#111827] to-[#1E293B] text-white overflow-hidden shadow-md relative flex flex-col justify-between p-4 sm:p-5">
                 <img
                   src="/gaun-logo-white.png"
                   alt=""
@@ -431,7 +431,7 @@ export function PosterGeneratorModal({
             )}
 
             {template === "executive" && (
-              <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-[#14284B] bg-gradient-to-br from-[#0D1B35] to-[#183361] text-white overflow-hidden shadow-md relative flex flex-col justify-between p-5">
+              <div className="w-full max-w-[235px] sm:max-w-[290px] aspect-square rounded-2xl border border-[#14284B] bg-gradient-to-br from-[#0D1B35] to-[#183361] text-white overflow-hidden shadow-md relative flex flex-col justify-between p-4 sm:p-5">
                 <img
                   src="/gaun-logo-white.png"
                   alt=""
@@ -669,19 +669,19 @@ export function PosterGeneratorModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-200/80 bg-slate-50/70">
+        <div className="flex items-center justify-end gap-2 px-4 sm:px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-3.5 border-t border-slate-200/80 bg-slate-50/70 shrink-0">
           <button
             type="button"
             onClick={onClose}
             disabled={creating}
-            className="min-h-9 px-4 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="min-h-11 sm:min-h-9 px-4 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
             Vazgeç
           </button>
           <button
             type="submit"
             disabled={creating}
-            className="inline-flex items-center gap-2 min-h-9 px-5 rounded-xl bg-[#14284B] hover:bg-[#1C3664] disabled:opacity-60 text-white text-xs font-medium cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 flex-1 sm:flex-initial min-h-11 sm:min-h-9 px-5 rounded-xl bg-[#14284B] hover:bg-[#1C3664] disabled:opacity-60 text-white text-xs font-medium cursor-pointer"
           >
             {creating ? (
               <>

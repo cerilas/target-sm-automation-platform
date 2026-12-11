@@ -9,7 +9,11 @@ export function AppFooter() {
   const isLoginPage = pathname === "/login";
 
   return (
-    <footer className="border-t border-slate-200/80 bg-white py-4 text-xs text-slate-500">
+    <footer
+      className={`border-t border-slate-200/80 bg-white py-4 text-xs text-slate-500 ${
+        isLoginPage ? "" : "pb-24 sm:pb-4"
+      }`}
+    >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <img
