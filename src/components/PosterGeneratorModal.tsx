@@ -205,15 +205,13 @@ export function PosterGeneratorModal({
             {template === "split" && (
               <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-md flex">
                 <div className="w-[26%] bg-gradient-to-b from-[#0E1D38] to-[#183361] p-2.5 flex flex-col justify-between">
-                  <div className="bg-white rounded-md p-1 shadow-2xs">
-                    <img
-                      src="/target-logo.png"
-                      alt=""
-                      width={70}
-                      height={18}
-                      className="w-full h-auto object-contain"
-                    />
-                  </div>
+                  <img
+                    src="/target-logo-white.png"
+                    alt=""
+                    width={70}
+                    height={18}
+                    className="w-full h-auto object-contain"
+                  />
                 </div>
                 <div className="w-1 bg-[#E30613]" />
                 <div className="flex-1 p-4 flex flex-col justify-between min-w-0">
@@ -241,15 +239,13 @@ export function PosterGeneratorModal({
               <div className="w-full max-w-[290px] aspect-square rounded-2xl border border-slate-800 bg-gradient-to-br from-[#111827] to-[#1E293B] text-white overflow-hidden shadow-md relative flex flex-col justify-between p-5">
                 <div className="absolute inset-2.5 rounded-xl border border-white/10 pointer-events-none" />
                 <div className="pt-1 relative z-10">
-                  <span className="inline-flex rounded-lg bg-white px-2 py-1">
-                    <img
-                      src="/target-logo.png"
-                      alt=""
-                      width={92}
-                      height={24}
-                      className="h-4.5 w-auto object-contain"
-                    />
-                  </span>
+                  <img
+                    src="/target-logo-white.png"
+                    alt=""
+                    width={96}
+                    height={25}
+                    className="h-5 w-auto object-contain"
+                  />
                 </div>
 
                 <div className="space-y-2 my-auto py-2 relative z-10">
@@ -282,15 +278,13 @@ export function PosterGeneratorModal({
                 <div className="absolute top-0 inset-x-0 h-1.5 bg-[#E30613]" />
 
                 <div className="pt-1">
-                  <span className="inline-flex rounded-lg px-2 py-1 bg-white">
-                    <img
-                      src="/target-logo.png"
-                      alt=""
-                      width={96}
-                      height={25}
-                      className="h-4.5 w-auto object-contain"
-                    />
-                  </span>
+                  <img
+                    src="/target-logo-white.png"
+                    alt=""
+                    width={100}
+                    height={26}
+                    className="h-5 w-auto object-contain"
+                  />
                 </div>
 
                 <div className="space-y-2.5 my-auto py-3">

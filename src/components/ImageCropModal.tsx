@@ -504,13 +504,13 @@ export function ImageCropModal({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3"
                 >
-                  <div className="self-start bg-white/95 rounded-lg px-2 py-1 shadow">
+                  <div className="self-start">
                     <img
-                      src="/target-logo.png"
+                      src="/target-logo-white.png"
                       alt=""
-                      width={72}
-                      height={19}
-                      className="h-3.5 w-auto object-contain"
+                      width={80}
+                      height={21}
+                      className="h-4 w-auto object-contain drop-shadow"
                     />
                   </div>
                   <div className="-mx-3 -mb-3 px-3 pb-3 pt-8 bg-gradient-to-t from-[#0F1D36]/95 via-[#0F1D36]/75 to-transparent text-white space-y-1">

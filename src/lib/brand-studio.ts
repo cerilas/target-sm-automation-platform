@@ -74,35 +74,25 @@ async function drawTargetLogo(
   x: number,
   y: number,
   logoHeight: number,
-  withWhitePill: boolean
+  variant: "dark" | "white",
+  withShadow = false
 ) {
   try {
-    const logo = await loadImageElement("/target-logo.png");
+    const logoPath =
+      variant === "white" ? "/target-logo-white.png" : "/target-logo.png";
+    const logo = await loadImageElement(logoPath);
     const logoW = Math.round(
       (logo.naturalWidth / Math.max(1, logo.naturalHeight)) * logoHeight
     );
 
-    if (withWhitePill) {
-      const pillPadX = Math.round(logoHeight * 0.44);
-      const pillPadY = Math.round(logoHeight * 0.28);
-      ctx.save();
-      ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
-      ctx.shadowColor = "rgba(15, 23, 42, 0.16)";
-      ctx.shadowBlur = 14;
-      drawRoundedRect(
-        ctx,
-        x,
-        y,
-        logoW + pillPadX * 2,
-        logoHeight + pillPadY * 2,
-        Math.round(logoHeight * 0.34)
-      );
-      ctx.fill();
-      ctx.restore();
-      ctx.drawImage(logo, x + pillPadX, y + pillPadY, logoW, logoHeight);
-    } else {
-      ctx.drawImage(logo, x, y, logoW, logoHeight);
+    ctx.save();
+    if (withShadow) {
+      ctx.shadowColor = "rgba(15, 23, 42, 0.55)";
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 2;
     }
+    ctx.drawImage(logo, x, y, logoW, logoHeight);
+    ctx.restore();
   } catch {
     // Graceful skip if logo fails to load
   }
@@ -128,7 +118,8 @@ export async function applyBrandFrameToCanvas(
     ctx,
     pad,
     pad,
-    Math.round(Math.min(width, height) * 0.052),
+    Math.round(Math.min(width, height) * 0.056),
+    "white",
     true
   );
 
@@ -239,7 +230,7 @@ export async function renderPosterBlob(
       6
     );
 
-    await drawTargetLogo(ctx, pad, pad, logoH, false);
+    await drawTargetLogo(ctx, pad, pad, logoH, "dark");
 
     // Top-right category tag
     const catSize = Math.max(15, Math.round(width * 0.017));
@@ -314,14 +305,14 @@ export async function renderPosterBlob(
     ctx.fillStyle = "#E30613";
     ctx.fillRect(sideW, 0, Math.max(5, Math.round(width * 0.006)), height);
 
-    // White logo pill on top of navy panel
-    const sidePad = Math.round(sideW * 0.14);
+    // White logo directly on navy panel
+    const sidePad = Math.round(sideW * 0.12);
     await drawTargetLogo(
       ctx,
       sidePad,
       pad,
-      Math.round(Math.min(width, height) * 0.048),
-      true
+      Math.round(Math.min(width, height) * 0.05),
+      "white"
     );
 
     // Content column on right
@@ -380,7 +371,7 @@ export async function renderPosterBlob(
     );
     ctx.stroke();
 
-    await drawTargetLogo(ctx, pad, pad, logoH, true);
+    await drawTargetLogo(ctx, pad, pad, logoH, "white");
 
     // Category text next to red dot
     const catY = Math.round(height * 0.28);
@@ -472,7 +463,7 @@ export async function renderPosterBlob(
     ctx.fillStyle = "#E30613";
     ctx.fillRect(0, 0, width, Math.max(8, Math.round(height * 0.01)));
 
-    await drawTargetLogo(ctx, pad, pad, logoH, true);
+    await drawTargetLogo(ctx, pad, pad, logoH, "white");
 
     const catY = Math.round(height * 0.25);
     const catSize = Math.max(17, Math.round(width * 0.019));
