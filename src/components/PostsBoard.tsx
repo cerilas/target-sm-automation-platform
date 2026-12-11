@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Crop,
   ExternalLink,
+  Globe,
   Loader2,
   MapPin,
   MessageSquareWarning,
@@ -85,6 +86,7 @@ export function PostsBoard() {
   // Active editor state for selected post
   const [activePost, setActivePost] = useState<PostRecord | null>(null);
   const [revisionNote, setRevisionNote] = useState("");
+  const [includeEnglish, setIncludeEnglish] = useState(false);
   const [geminiConfigured, setGeminiConfigured] = useState<boolean>(false);
   const [editingPhoto, setEditingPhoto] = useState<{
     photo: UploadedPhoto;
@@ -298,6 +300,7 @@ export function PostsBoard() {
           authorNote: activePost.authorNote,
           revisionInstruction: revisionNote.trim(),
           currentVariants: activePost.variants,
+          includeEnglish,
           demoMode: demoFallback || !geminiConfigured,
         }),
       });
@@ -1030,6 +1033,17 @@ export function PostsBoard() {
                       )}
                       <span>Metni Yeniden Oluştur</span>
                     </button>
+
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={includeEnglish}
+                        onChange={(e) => setIncludeEnglish(e.target.checked)}
+                        className="accent-[#14284B] w-3.5 h-3.5 rounded cursor-pointer"
+                      />
+                      <Globe className="w-3.5 h-3.5 text-[#14284B]" aria-hidden="true" />
+                      <span>TR + EN</span>
+                    </label>
                   </div>
                 </div>
 
@@ -1244,6 +1258,8 @@ export function PostsBoard() {
           )
         )}
         initialService={editingPhoto?.service}
+        defaultFrameHeadline={activePost?.title || ""}
+        defaultFrameSubline={activePost?.locationName || ""}
         onClose={() => setEditingPhoto(null)}
         onSave={async (updatedPhoto) => {
           if (!activePost) return;

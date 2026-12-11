@@ -10,9 +10,11 @@ import {
   Check,
   CheckCircle2,
   Crop,
+  Globe,
   Handshake,
   ImagePlus,
   Info,
+  LayoutTemplate,
   Loader2,
   Megaphone,
   Plus,
@@ -25,6 +27,7 @@ import {
 import { PlatformVariantEditor } from "@/components/PlatformVariantEditor";
 import { LocationPicker } from "@/components/LocationPicker";
 import { ImageCropModal } from "@/components/ImageCropModal";
+import { PosterGeneratorModal } from "@/components/PosterGeneratorModal";
 import {
   analyzeImageQuality,
   autoPreparePlatformCrops,
@@ -71,6 +74,8 @@ export function PostComposer() {
     service?: string;
   } | null>(null);
   const [photoAdvice, setPhotoAdvice] = useState<string | null>(null);
+  const [posterModalOpen, setPosterModalOpen] = useState(false);
+  const [includeEnglish, setIncludeEnglish] = useState(false);
 
   const [locationName, setLocationName] = useState(
     "Gaziantep Üniversitesi TARGET TTO"
@@ -285,6 +290,7 @@ export function PostComposer() {
           services: getActiveServices(),
           locationName,
           authorNote,
+          includeEnglish,
           demoMode,
         }),
       });
@@ -489,13 +495,23 @@ export function PostComposer() {
         >
           {/* 1. Photo Upload Card */}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs space-y-3.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900">
-                1. Fotoğraflar
+                1. Fotoğraflar &amp; Görsel
               </h2>
-              <span className="text-xs text-slate-400">
-                {photos.length} fotoğraf yüklendi
-              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPosterModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#14284B]/20 bg-[#14284B]/5 hover:bg-[#14284B]/10 text-[#14284B] text-xs font-medium transition-colors cursor-pointer"
+                >
+                  <LayoutTemplate className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Duyuru Afişi Oluştur</span>
+                </button>
+                <span className="text-xs text-slate-400">
+                  {photos.length} görsel
+                </span>
+              </div>
             </div>
 
             <div
@@ -908,11 +924,35 @@ export function PostComposer() {
               )}
             </fieldset>
 
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              <button
-                type="button"
-                disabled={generating}
-                onClick={() => handleGenerate(false)}
+            <div className="pt-2 border-t border-slate-100 space-y-3">
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3.5 py-2.5 cursor-pointer hover:bg-slate-50 transition-colors">
+                <div className="flex items-center gap-2.5">
+                  <Globe
+                    className="w-4 h-4 text-[#14284B] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <span className="block text-xs font-semibold text-slate-800">
+                      Uluslararası Mod (TR + EN)
+                    </span>
+                    <span className="block text-[11px] text-slate-500">
+                      Türkçe metnin altına kurumsal İngilizce çeviri de ekler
+                    </span>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={includeEnglish}
+                  onChange={(e) => setIncludeEnglish(e.target.checked)}
+                  className="accent-[#14284B] w-4 h-4 rounded cursor-pointer"
+                />
+              </label>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={generating}
+                  onClick={() => handleGenerate(false)}
                 className="flex-1 inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl bg-[#14284B] hover:bg-[#1C3664] disabled:opacity-60 text-white text-sm font-medium transition-colors shadow-2xs cursor-pointer"
               >
                 {generating ? (
@@ -941,6 +981,7 @@ export function PostComposer() {
                   <span>Örnek Taslak Üret</span>
                 </button>
               )}
+              </div>
             </div>
           </div>
         </section>
@@ -1158,12 +1199,44 @@ export function PostComposer() {
         photo={editingPhoto?.photo || null}
         services={getActiveServices()}
         initialService={editingPhoto?.service}
+        defaultFrameHeadline={
+          title.trim() ||
+          buildAnswersPayload().find((a) => a.value)?.value ||
+          selectedType?.name ||
+          ""
+        }
+        defaultFrameSubline={locationName}
         onClose={() => setEditingPhoto(null)}
         onSave={(updated) => {
           setPhotos((prev) =>
             prev.map((p) => (p.id === updated.id ? updated : p))
           );
           setEditingPhoto(null);
+        }}
+      />
+
+      <PosterGeneratorModal
+        open={posterModalOpen}
+        defaultCategory={selectedType?.name || "KURUMSAL DUYURU"}
+        defaultHeadline={
+          title.trim() ||
+          buildAnswersPayload().find((a) => a.value)?.value ||
+          selectedType?.name ||
+          ""
+        }
+        defaultBody={
+          buildAnswersPayload()
+            .filter((a) => a.value)
+            .slice(1, 3)
+            .map((a) => a.value)
+            .join(" · ")
+        }
+        defaultFooter={locationName || "Gaziantep Üniversitesi TARGET TTO"}
+        services={getActiveServices()}
+        onClose={() => setPosterModalOpen(false)}
+        onCreated={(posterPhoto) => {
+          setPhotos((prev) => [...prev, posterPhoto]);
+          setPhotoAdvice(null);
         }}
       />
     </div>

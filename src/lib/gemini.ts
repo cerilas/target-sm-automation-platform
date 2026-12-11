@@ -25,6 +25,7 @@ export interface GenerationInput {
   authorNote?: string;
   revisionInstruction?: string;
   currentVariants?: PlatformVariants;
+  includeEnglish?: boolean;
 }
 
 export interface GenerationOutput {
@@ -167,7 +168,12 @@ Kurallar:
 2. Kurumsal saygınlığı koru; yapay veya abartılı reklam sloganlarından kaçın, yalın ve güçlü bir kurumsal Türkçe kullan.
 3. Bağlı her sosyal medya platformunun doğasına uygun ayrı bir uyarlama üret:
 ${serviceRules}
-4. Hashtag'leri metnin içine gömme; yalnızca ilgili platformun 'hashtags' dizisi içinde '#' ile başlayacak şekilde döndür (ör. ["#GaziantepÜniversitesi", "#TARGETTTO"]).`;
+4. Hashtag'leri metnin içine gömme; yalnızca ilgili platformun 'hashtags' dizisi içinde '#' ile başlayacak şekilde döndür (ör. ["#GaziantepÜniversitesi", "#TARGETTTO"]).${
+    params.includeEnglish
+      ? `
+5. ULUSLARARASI ÇİFT DİLLİ (TR + EN) MOD AKTİF: LinkedIn, Instagram ve Facebook metinlerinde Türkçe kurumsal metnin hemen ardından bir boş satır, "---" ayıracı ve akıcı, kurumsal-akademik İngilizce (EN) çevirisini ekle. X (Twitter) gibi 280 karakter sınırlı mecralarda ise 275 karakteri aşmadan kısa çift dilli (TR / EN) veya net bir İngilizce-Türkçe özet üret; İngilizce birkaç kurumsal hashtag de (#UniversityIndustryCollaboration, #TechnologyTransfer gibi) ekleyebilirsin.`
+      : ""
+  }`;
 
   const answeredLines = params.answers
     .filter((a) => a.value.trim().length > 0)
@@ -300,24 +306,29 @@ export function buildDemoPreview(params: GenerationInput): GenerationOutput {
   const revSuffix = params.revisionInstruction
     ? `\n\n(${params.revisionInstruction.trim()} doğrultusunda güncellendi.)`
     : "";
+  const enBlock = params.includeEnglish
+    ? `\n\n---\n\nAs Gaziantep University TARGET Technology Transfer Office (TARGET TTO), we held a productive engagement on ${first} focusing on ${second}, advancing concrete steps toward ${third}.`
+    : "";
 
   const outVariants: PlatformVariants = { ...(params.currentVariants || {}) };
 
   for (const svc of activeServices) {
     if (svc === "linkedin") {
       outVariants[svc] = {
-        text: `Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi olarak, ${first} kapsamında önemli bir adımı hayata geçirdik.${fourth} ${second} odağında verimli değerlendirmelerde bulunduk.\n\nGerçekleştirilen çalışma sonucunda ${third} yönünde somut iş birliği adımları planlandı. Bölgesel inovasyon ve nitelikli bilgi transferi ekosistemimizi paydaşlarımızla birlikte büyütmeye devam ediyoruz.${revSuffix}`,
+        text: `Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi olarak, ${first} kapsamında önemli bir adımı hayata geçirdik.${fourth} ${second} odağında verimli değerlendirmelerde bulunduk.\n\nGerçekleştirilen çalışma sonucunda ${third} yönünde somut iş birliği adımları planlandı. Bölgesel inovasyon ve nitelikli bilgi transferi ekosistemimizi paydaşlarımızla birlikte büyütmeye devam ediyoruz.${revSuffix}${enBlock}`,
         hashtags: [
           "#GaziantepÜniversitesi",
           "#TARGETTTO",
           "#TeknolojiTransferOfisi",
           "#ÜniversiteSanayiİşBirliği",
-          "#ArGe",
+          ...(params.includeEnglish
+            ? ["#TechnologyTransfer", "#Innovation"]
+            : ["#ArGe"]),
         ],
       };
     } else if (svc === "instagram") {
       outVariants[svc] = {
-        text: `TARGET TTO olarak ${first} kapsamında bir aradaydık.\n\n${second} çerçevesinde gerçekleştirdiğimiz buluşmada; ${third} üzerine verimli çıktılar elde ettik. Gaziantep Üniversitesi'nin bilimsel birikimini sanayi ve girişimcilik ekosistemiyle buluşturmayı sürdürüyoruz.${revSuffix}`,
+        text: `TARGET TTO olarak ${first} kapsamında bir aradaydık.\n\n${second} çerçevesinde gerçekleştirdiğimiz buluşmada; ${third} üzerine verimli çıktılar elde ettik. Gaziantep Üniversitesi'nin bilimsel birikimini sanayi ve girişimcilik ekosistemiyle buluşturmayı sürdürüyoruz.${revSuffix}${enBlock}`,
         hashtags: [
           "#GaziantepÜniversitesi",
           "#GAÜN",
@@ -325,12 +336,12 @@ export function buildDemoPreview(params: GenerationInput): GenerationOutput {
           "#TeknolojiTransferi",
           "#İnovasyon",
           "#ArGe",
-          "#Gaziantep",
+          ...(params.includeEnglish ? ["#TechTransfer"] : ["#Gaziantep"]),
         ],
       };
     } else if (svc === "facebook") {
       outVariants[svc] = {
-        text: `Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi olarak ${first} çerçevesinde bir araya geldik.${fourth} ${second} gündemiyle yürütülen görüşmelerde ${third} konusunda ortak adımlar kararlaştırıldı.${revSuffix}`,
+        text: `Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi olarak ${first} çerçevesinde bir araya geldik.${fourth} ${second} gündemiyle yürütülen görüşmelerde ${third} konusunda ortak adımlar kararlaştırıldı.${revSuffix}${enBlock}`,
         hashtags: [
           "#GaziantepÜniversitesi",
           "#TARGETTTO",
@@ -339,7 +350,9 @@ export function buildDemoPreview(params: GenerationInput): GenerationOutput {
         ],
       };
     } else {
-      const shortRaw = `GAÜN TARGET TTO olarak ${first} kapsamında ${second} odağında bir araya geldik; ${third} doğrultusunda yeni adımları kararlaştırdık.`;
+      const shortRaw = params.includeEnglish
+        ? `GAÜN TARGET TTO: ${first} — ${second} | Advancing university-industry collaboration.`
+        : `GAÜN TARGET TTO olarak ${first} kapsamında ${second} odağında bir araya geldik; ${third} doğrultusunda yeni adımları kararlaştırdık.`;
       outVariants[svc] = enforceCharLimit(svc, shortRaw, [
         "#GAÜN",
         "#TARGETTTO",

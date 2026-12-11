@@ -54,6 +54,7 @@ export async function POST(request: Request) {
     const currentVariants = body.currentVariants as
       | PlatformVariants
       | undefined;
+    const includeEnglish = Boolean(body.includeEnglish);
 
     if (demoMode) {
       const demo = buildDemoPreview({
@@ -65,6 +66,7 @@ export async function POST(request: Request) {
         authorNote,
         revisionInstruction,
         currentVariants,
+        includeEnglish,
       });
       return Response.json(demo);
     }
@@ -78,6 +80,7 @@ export async function POST(request: Request) {
       authorNote,
       revisionInstruction,
       currentVariants,
+      includeEnglish,
     });
 
     return Response.json(generated);

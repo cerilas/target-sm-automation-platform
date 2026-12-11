@@ -28,6 +28,9 @@ interface CropDraftState {
   offsetX: number;
   offsetY: number;
   enhance: boolean;
+  brandFrameEnabled: boolean;
+  frameHeadline: string;
+  frameSubline: string;
   dirty: boolean;
 }
 
@@ -35,6 +38,8 @@ interface ImageCropModalProps {
   photo: UploadedPhoto | null;
   services: string[];
   initialService?: string;
+  defaultFrameHeadline?: string;
+  defaultFrameSubline?: string;
   onClose: () => void;
   onSave: (updatedPhoto: UploadedPhoto) => void;
 }
@@ -43,6 +48,8 @@ export function ImageCropModal({
   photo,
   services,
   initialService,
+  defaultFrameHeadline = "",
+  defaultFrameSubline = "",
   onClose,
   onSave,
 }: ImageCropModalProps) {
@@ -97,6 +104,9 @@ export function ImageCropModal({
           enhance:
             existingCrop?.enhanced ??
             (photo.quality ? photo.quality.brightness < 55 : false),
+          brandFrameEnabled: false,
+          frameHeadline: defaultFrameHeadline || "Gaziantep Üniversitesi TARGET TTO",
+          frameSubline: defaultFrameSubline || "",
           dirty: false,
         };
       }
@@ -136,6 +146,9 @@ export function ImageCropModal({
     offsetX: 0,
     offsetY: 0,
     enhance: false,
+    brandFrameEnabled: false,
+    frameHeadline: defaultFrameHeadline || "Gaziantep Üniversitesi TARGET TTO",
+    frameSubline: defaultFrameSubline || "",
     dirty: false,
   };
 
@@ -245,7 +258,7 @@ export function ImageCropModal({
 
         const preset =
           CROP_PRESETS.find((p) => p.id === d.ratioId) || CROP_PRESETS[0];
-        const cacheKey = `${preset.id}-${d.zoom.toFixed(2)}-${d.offsetX.toFixed(2)}-${d.offsetY.toFixed(2)}-${d.enhance}`;
+        const cacheKey = `${preset.id}-${d.zoom.toFixed(2)}-${d.offsetX.toFixed(2)}-${d.offsetY.toFixed(2)}-${d.enhance}-${d.brandFrameEnabled}-${d.frameHeadline}-${d.frameSubline}`;
 
         if (cache.has(cacheKey)) {
           nextCrops[svc] = cache.get(cacheKey)!;
@@ -260,6 +273,14 @@ export function ImageCropModal({
           offsetX: d.offsetX,
           offsetY: d.offsetY,
           enhance: d.enhance,
+          brandFrame: d.brandFrameEnabled
+            ? {
+                enabled: true,
+                headline: d.frameHeadline,
+                subline: d.frameSubline,
+                category: "TARGET TTO",
+              }
+            : undefined,
         });
 
         const baseName = photo.originalName.replace(/\.[^.]+$/, "");
@@ -476,6 +497,36 @@ export function ImageCropModal({
                 <div className="border-r border-white/25" />
                 <div />
               </div>
+
+              {/* Live Brand Frame Overlay Preview */}
+              {currentDraft.brandFrameEnabled && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3"
+                >
+                  <div className="self-start bg-white/95 rounded-lg px-2 py-1 shadow">
+                    <img
+                      src="/target-logo.png"
+                      alt=""
+                      width={72}
+                      height={19}
+                      className="h-3.5 w-auto object-contain"
+                    />
+                  </div>
+                  <div className="-mx-3 -mb-3 px-3 pb-3 pt-8 bg-gradient-to-t from-[#0F1D36]/95 via-[#0F1D36]/75 to-transparent text-white space-y-1">
+                    <div className="w-7 h-0.5 bg-[#E30613] rounded" />
+                    <p className="text-xs font-bold leading-tight line-clamp-2">
+                      {currentDraft.frameHeadline ||
+                        "Gaziantep Üniversitesi TARGET TTO"}
+                    </p>
+                    {currentDraft.frameSubline && (
+                      <p className="text-[10px] text-slate-200 truncate">
+                        {currentDraft.frameSubline}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
             <p className="text-[11px] text-slate-500">
               Fotoğrafı çerçeve içinde sürükleyerek kadrajı ayarlayabilirsiniz.
@@ -583,6 +634,52 @@ export function ImageCropModal({
                 className="accent-[#14284B] w-4 h-4 rounded cursor-pointer"
               />
             </label>
+
+            <div className="rounded-xl border border-slate-200 p-3 space-y-2.5">
+              <label className="flex items-center justify-between gap-2 cursor-pointer">
+                <div>
+                  <span className="block text-xs font-semibold text-slate-800">
+                    TARGET Kurumsal Çerçeve Ekle
+                  </span>
+                  <span className="block text-[11px] text-slate-400">
+                    Logo, başlık ve konum şeridini fotoğrafa işler
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={currentDraft.brandFrameEnabled}
+                  onChange={(e) =>
+                    updateCurrentDraft({ brandFrameEnabled: e.target.checked })
+                  }
+                  className="accent-[#14284B] w-4 h-4 rounded cursor-pointer"
+                />
+              </label>
+
+              {currentDraft.brandFrameEnabled && (
+                <div className="space-y-2 pt-1 border-t border-slate-100">
+                  <input
+                    type="text"
+                    value={currentDraft.frameHeadline}
+                    onChange={(e) =>
+                      updateCurrentDraft({ frameHeadline: e.target.value })
+                    }
+                    placeholder="Çerçeve başlığı..."
+                    aria-label="Kurumsal çerçeve başlığı"
+                    className="w-full min-h-8 rounded-lg border border-slate-200 px-2.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={currentDraft.frameSubline}
+                    onChange={(e) =>
+                      updateCurrentDraft({ frameSubline: e.target.value })
+                    }
+                    placeholder="Alt satır / konum (Opsiyonel)"
+                    aria-label="Kurumsal çerçeve alt satırı"
+                    className="w-full min-h-8 rounded-lg border border-slate-200 px-2.5 text-xs"
+                  />
+                </div>
+              )}
+            </div>
 
             <div className="flex flex-wrap gap-2">
               <button

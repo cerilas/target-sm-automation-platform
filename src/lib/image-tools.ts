@@ -1,3 +1,4 @@
+import { applyBrandFrameToCanvas } from "@/lib/brand-studio";
 import type {
   ImageQualityReport,
   PlatformCropInfo,
@@ -248,6 +249,12 @@ export interface CropRenderOptions {
   offsetX?: number; // -1 to 1 (0 = centered)
   offsetY?: number; // -1 to 1 (0 = centered, negative = shift crop up towards faces)
   enhance?: boolean;
+  brandFrame?: {
+    enabled: boolean;
+    headline: string;
+    subline?: string;
+    category?: string;
+  };
 }
 
 export async function renderCroppedBlob(opts: CropRenderOptions): Promise<{
@@ -305,6 +312,15 @@ export async function renderCroppedBlob(opts: CropRenderOptions): Promise<{
   }
 
   ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, outW, outH);
+  ctx.filter = "none";
+
+  if (opts.brandFrame?.enabled) {
+    await applyBrandFrameToCanvas(ctx, outW, outH, {
+      headline: opts.brandFrame.headline,
+      subline: opts.brandFrame.subline,
+      category: opts.brandFrame.category,
+    });
+  }
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
