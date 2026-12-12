@@ -252,9 +252,9 @@ export function PosterGeneratorModal({
         if (!creating) onClose();
       }}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="mt-auto mb-0 sm:m-auto w-full sm:w-[calc(100%-1.5rem)] max-w-3xl max-h-[92dvh] rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl overflow-hidden open:flex flex-col"
+      className="mt-auto mb-0 sm:m-auto w-full sm:w-[calc(100%-1.5rem)] max-w-3xl max-h-[92dvh] rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl overflow-hidden"
     >
-      <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/80 bg-slate-50/70 shrink-0">
+      <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/80 bg-slate-50/70">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#14284B]/10 text-[#14284B]">
             <LayoutTemplate className="w-4 h-4" aria-hidden="true" />
@@ -283,8 +283,8 @@ export function PosterGeneratorModal({
         </button>
       </div>
 
-      <form onSubmit={handleGeneratePoster} className="flex flex-col min-h-0 flex-1">
-        <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-start flex-1 min-h-0 overflow-y-auto overscroll-contain">
+      <form onSubmit={handleGeneratePoster}>
+        <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-start max-h-[calc(92dvh-9rem)] sm:max-h-[74vh] overflow-y-auto overscroll-contain">
           {/* Live Poster Preview Card */}
           <div className="md:col-span-5 flex flex-col items-center gap-2">
             {template === "editorial" && (
@@ -669,7 +669,7 @@ export function PosterGeneratorModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 px-4 sm:px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-3.5 border-t border-slate-200/80 bg-slate-50/70 shrink-0">
+        <div className="flex items-center justify-end gap-2 px-4 sm:px-5 py-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-3.5 border-t border-slate-200/80 bg-slate-50/70">
           <button
             type="button"
             onClick={onClose}
