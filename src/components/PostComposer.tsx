@@ -31,6 +31,7 @@ import { PosterGeneratorModal } from "@/components/PosterGeneratorModal";
 import {
   analyzeImageQuality,
   autoPreparePlatformCrops,
+  normalizeImageFileForUpload,
 } from "@/lib/image-tools";
 import {
   getServiceMeta,
@@ -181,7 +182,10 @@ export function PostComposer() {
 
     try {
       const formData = new FormData();
-      Array.from(files).forEach((f) => formData.append("files", f));
+      const normalizedFiles = await Promise.all(
+        Array.from(files).map((f) => normalizeImageFileForUpload(f))
+      );
+      normalizedFiles.forEach((f) => formData.append("files", f));
 
       const res = await fetch("/api/upload", {
         method: "POST",
@@ -526,7 +530,7 @@ export function PostComposer() {
                 ref={fileInputRef}
                 id={`${baseId}-photo-upload`}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
+                accept="image/jpeg,image/png,image/webp,image/gif,.heic,.heif,image/heic,image/heif"
                 multiple
                 onChange={(e) => handlePhotoUpload(e.target.files)}
                 className="sr-only"
@@ -548,11 +552,11 @@ export function PostComposer() {
                 )}
                 <span className="text-xs sm:text-sm font-medium text-slate-800">
                   {uploading
-                    ? "Fotoğraflar yükleniyor…"
+                    ? "Fotoğraflar hazırlanıyor ve yükleniyor…"
                     : "Fotoğraf seçin veya buraya sürükleyin"}
                 </span>
                 <span className="text-xs text-slate-400">
-                  JPG, PNG, WebP · Çoklu fotoğraf seçebilirsiniz
+                  JPG, PNG, WebP, iPhone HEIC · Çoklu fotoğraf seçebilirsiniz
                 </span>
               </label>
             </div>

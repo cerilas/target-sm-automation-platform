@@ -19,6 +19,18 @@ const EXT_BY_MIME: Record<string, string> = {
   "image/gif": ".gif",
 };
 
+function resolveMimeType(file: File): string {
+  const raw = (file.type || "").toLowerCase();
+  if (raw === "image/jpg") return "image/jpeg";
+  if (ALLOWED_TYPES.has(raw)) return raw;
+  const ext = path.extname(file.name || "").toLowerCase();
+  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+  if (ext === ".png") return "image/png";
+  if (ext === ".webp") return "image/webp";
+  if (ext === ".gif") return "image/gif";
+  return raw;
+}
+
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
 export async function POST(request: Request) {
@@ -42,10 +54,11 @@ export async function POST(request: Request) {
     for (const entry of files) {
       if (!(entry instanceof File)) continue;
 
-      if (!ALLOWED_TYPES.has(entry.type)) {
+      const mimeType = resolveMimeType(entry);
+      if (!ALLOWED_TYPES.has(mimeType)) {
         return Response.json(
           {
-            error: `Desteklenmeyen dosya türü (${entry.name}). Lütfen JPG, PNG veya WebP yükleyin.`,
+            error: `Desteklenmeyen dosya türü (${entry.name}). Lütfen JPG, PNG, WebP veya iPhone HEIC yükleyin.`,
           },
           { status: 400 }
         );
@@ -59,7 +72,7 @@ export async function POST(request: Request) {
       }
 
       const id = crypto.randomUUID();
-      const ext = EXT_BY_MIME[entry.type] || ".jpg";
+      const ext = EXT_BY_MIME[mimeType] || ".jpg";
       const filename = `${id}${ext}`;
       const buffer = Buffer.from(await entry.arrayBuffer());
 
@@ -67,7 +80,7 @@ export async function POST(request: Request) {
       await db.insert(uploadedMedia).values({
         filename,
         originalName: entry.name,
-        mimeType: entry.type,
+        mimeType,
         base64Data: buffer.toString("base64"),
       });
 
@@ -80,7 +93,7 @@ export async function POST(request: Request) {
         id,
         filename,
         originalName: entry.name,
-        mimeType: entry.type,
+        mimeType,
         size: entry.size,
         url: `/api/uploads/${filename}`,
       });

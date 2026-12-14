@@ -90,6 +90,42 @@ export function getRecommendedRatioForService(
   return CROP_PRESETS.find((p) => p.id === "original")!;
 }
 
+export function isHeicFile(file: File): boolean {
+  const type = (file.type || "").toLowerCase();
+  if (
+    type === "image/heic" ||
+    type === "image/heif" ||
+    type === "image/heic-sequence" ||
+    type === "image/heif-sequence"
+  ) {
+    return true;
+  }
+  return /\.(heic|heif)$/i.test(file.name || "");
+}
+
+/**
+ * Converts iPhone HEIC/HEIF photos to high-quality JPEG in the browser
+ * so previews, cropping, quality analysis, and Buffer/Instagram publishing work everywhere.
+ */
+export async function normalizeImageFileForUpload(file: File): Promise<File> {
+  if (!isHeicFile(file)) {
+    return file;
+  }
+  const mod = await import("heic2any");
+  const heic2any = mod.default;
+  const converted = await heic2any({
+    blob: file,
+    toType: "image/jpeg",
+    quality: 0.92,
+  });
+  const blob = Array.isArray(converted) ? converted[0] : converted;
+  const nextName = (file.name || "iphone-photo.heic").replace(
+    /\.(heic|heif)$/i,
+    ".jpg"
+  );
+  return new File([blob], nextName, { type: "image/jpeg" });
+}
+
 export function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
