@@ -31,6 +31,7 @@ import { PosterGeneratorModal } from "@/components/PosterGeneratorModal";
 import {
   analyzeImageQuality,
   autoPreparePlatformCrops,
+  getPhotoThumbnailDisplay,
   normalizeImageFileForUpload,
 } from "@/lib/image-tools";
 import {
@@ -566,6 +567,7 @@ export function PostComposer() {
                 <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {photos.map((photo) => {
                     const q = photo.quality;
+                    const thumb = getPhotoThumbnailDisplay(photo);
                     const badgeColor =
                       q?.status === "poor"
                         ? "bg-red-600 text-white"
@@ -586,18 +588,24 @@ export function PostComposer() {
                       >
                         <div className="relative aspect-4/3">
                           <img
-                            src={photo.url}
+                            src={thumb.url}
                             alt={photo.originalName}
                             width={240}
                             height={180}
                             className="w-full h-full object-cover"
                           />
-                          {q && (
-                            <span
-                              className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold shadow-2xs ${badgeColor}`}
-                            >
-                              {badgeLabel}
+                          {thumb.hasBrandFrame ? (
+                            <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold shadow-2xs bg-[#14284B] text-white">
+                              TARGET Çerçeveli
                             </span>
+                          ) : (
+                            q && (
+                              <span
+                                className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold shadow-2xs ${badgeColor}`}
+                              >
+                                {badgeLabel}
+                              </span>
+                            )
                           )}
                           <button
                             type="button"

@@ -456,10 +456,26 @@ export async function autoPreparePlatformCrops(
       ratioId: preset.id,
       ratioLabel: preset.label,
       enhanced: autoEnhance,
+      zoom: 1,
+      offsetX: 0,
+      offsetY: quality.aspectRatio < 1 ? -0.25 : 0,
+      brandFrameEnabled: false,
     };
     crops[svc] = info;
     cache.set(cacheKey, info);
   }
 
   return crops;
+}
+
+export function getPhotoThumbnailDisplay(photo: UploadedPhoto): {
+  url: string;
+  hasBrandFrame: boolean;
+} {
+  const crops = Object.values(photo.platformCrops || {});
+  const framed = crops.find((c) => c.brandFrameEnabled);
+  if (framed) {
+    return { url: framed.url, hasBrandFrame: true };
+  }
+  return { url: photo.url, hasBrandFrame: false };
 }

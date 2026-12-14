@@ -53,6 +53,12 @@ export interface PlatformCropInfo {
   ratioId: string;
   ratioLabel: string;
   enhanced?: boolean;
+  zoom?: number;
+  offsetX?: number;
+  offsetY?: number;
+  brandFrameEnabled?: boolean;
+  frameHeadline?: string;
+  frameSubline?: string;
 }
 
 export interface UploadedPhoto {

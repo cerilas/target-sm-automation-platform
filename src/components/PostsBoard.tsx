@@ -25,6 +25,7 @@ import { PlatformVariantEditor } from "@/components/PlatformVariantEditor";
 import { LocationPicker } from "@/components/LocationPicker";
 import { CustomSelect } from "@/components/CustomSelect";
 import { ImageCropModal } from "@/components/ImageCropModal";
+import { getPhotoThumbnailDisplay } from "@/lib/image-tools";
 import {
   getServiceMeta,
   normalizeServiceKey,
@@ -743,6 +744,7 @@ export function PostsBoard() {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                         {activePost.photos.map((photo) => {
                           const q = photo.quality;
+                          const thumb = getPhotoThumbnailDisplay(photo);
                           return (
                             <div
                               key={photo.id}
@@ -750,28 +752,34 @@ export function PostsBoard() {
                             >
                               <div className="relative aspect-4/3">
                                 <img
-                                  src={photo.url}
+                                  src={thumb.url}
                                   alt={photo.originalName}
                                   width={220}
                                   height={165}
                                   className="w-full h-full object-cover"
                                 />
-                                {q && (
-                                  <span
-                                    className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${
-                                      q.status === "poor"
-                                        ? "bg-red-600 text-white"
-                                        : q.status === "warning"
-                                          ? "bg-amber-500 text-white"
-                                          : "bg-emerald-600 text-white"
-                                    }`}
-                                  >
-                                    {q.status === "poor"
-                                      ? "Kalite Düşük"
-                                      : q.status === "warning"
-                                        ? "Ayar Önerilir"
-                                        : "Uygun"}
+                                {thumb.hasBrandFrame ? (
+                                  <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#14284B] text-white">
+                                    TARGET Çerçeveli
                                   </span>
+                                ) : (
+                                  q && (
+                                    <span
+                                      className={`absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${
+                                        q.status === "poor"
+                                          ? "bg-red-600 text-white"
+                                          : q.status === "warning"
+                                            ? "bg-amber-500 text-white"
+                                            : "bg-emerald-600 text-white"
+                                      }`}
+                                    >
+                                      {q.status === "poor"
+                                        ? "Kalite Düşük"
+                                        : q.status === "warning"
+                                          ? "Ayar Önerilir"
+                                          : "Uygun"}
+                                    </span>
+                                  )
                                 )}
                               </div>
                               <div className="bg-white px-2.5 py-1.5 border-t border-slate-200 flex items-center justify-between gap-1">

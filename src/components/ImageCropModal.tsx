@@ -69,6 +69,7 @@ export function ImageCropModal({
   const [drafts, setDrafts] = useState<Record<string, CropDraftState>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [appliedNotice, setAppliedNotice] = useState<string | null>(null);
   const dragStateRef = useRef<{
     dragging: boolean;
     startX: number;
@@ -92,21 +93,32 @@ export function ImageCropModal({
         photo.quality?.aspectRatio ||
         (photo.width && photo.height ? photo.width / photo.height : 1.5);
 
+      const existingValues = Object.values(photo.platformCrops || {});
+      const fallbackFramed = existingValues.find((c) => c.brandFrameEnabled);
+
       const initialDrafts: Record<string, CropDraftState> = {};
       for (const svc of activeServices) {
         const existingCrop = photo.platformCrops?.[svc];
         const recommended = getRecommendedRatioForService(svc, naturalRatio);
         initialDrafts[svc] = {
           ratioId: existingCrop?.ratioId || recommended.id,
-          zoom: 1,
-          offsetX: 0,
-          offsetY: naturalRatio < 1 ? -0.25 : 0,
+          zoom: existingCrop?.zoom ?? 1,
+          offsetX: existingCrop?.offsetX ?? 0,
+          offsetY: existingCrop?.offsetY ?? (naturalRatio < 1 ? -0.25 : 0),
           enhance:
             existingCrop?.enhanced ??
             (photo.quality ? photo.quality.brightness < 55 : false),
-          brandFrameEnabled: false,
-          frameHeadline: defaultFrameHeadline || "Gaziantep Üniversitesi TARGET TTO",
-          frameSubline: defaultFrameSubline || "",
+          brandFrameEnabled: existingCrop
+            ? Boolean(existingCrop.brandFrameEnabled)
+            : Boolean(fallbackFramed),
+          frameHeadline:
+            existingCrop?.frameHeadline ??
+            fallbackFramed?.frameHeadline ??
+            (defaultFrameHeadline || "Gaziantep Üniversitesi TARGET TTO"),
+          frameSubline:
+            existingCrop?.frameSubline ??
+            fallbackFramed?.frameSubline ??
+            (defaultFrameSubline || ""),
           dirty: false,
         };
       }
@@ -117,6 +129,7 @@ export function ImageCropModal({
           : activeServices[0]
       );
       setError(null);
+      setAppliedNotice(null);
       if (!dlg.open) {
         dlg.showModal();
       }
@@ -124,7 +137,7 @@ export function ImageCropModal({
       dlg.close();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photo?.id]);
+  }, [photo]);
 
   if (!photo) {
     return (
@@ -162,6 +175,7 @@ export function ImageCropModal({
   );
 
   const updateCurrentDraft = (patch: Partial<CropDraftState>) => {
+    setAppliedNotice(null);
     setDrafts((prev) => ({
       ...prev,
       [selectedService]: {
@@ -172,14 +186,63 @@ export function ImageCropModal({
     }));
   };
 
+  const applyFrameAndLightToAllServices = () => {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      for (const svc of activeServices) {
+        const targetPrev =
+          next[svc] ||
+          ({
+            ratioId: getRecommendedRatioForService(svc, naturalRatio).id,
+            zoom: currentDraft.zoom,
+            offsetX: currentDraft.offsetX,
+            offsetY: currentDraft.offsetY,
+            enhance: currentDraft.enhance,
+            brandFrameEnabled: currentDraft.brandFrameEnabled,
+            frameHeadline: currentDraft.frameHeadline,
+            frameSubline: currentDraft.frameSubline,
+            dirty: true,
+          } satisfies CropDraftState);
+
+        next[svc] = {
+          ...targetPrev,
+          enhance: currentDraft.enhance,
+          brandFrameEnabled: currentDraft.brandFrameEnabled,
+          frameHeadline: currentDraft.frameHeadline,
+          frameSubline: currentDraft.frameSubline,
+          dirty: true,
+        };
+      }
+      return next;
+    });
+    setAppliedNotice(
+      "Kurumsal çerçeve ve ışık ayarı tüm mecralara uygulandı (her mecra kendi ideal oranını korudu). Kaydetmek için aşağıdan 'Kırpmaları Kaydet'e basın."
+    );
+  };
+
   const applyToAllServices = () => {
     setDrafts((prev) => {
       const next = { ...prev };
       for (const svc of activeServices) {
-        next[svc] = { ...currentDraft, dirty: true };
+        const igDisallowed =
+          svc === "instagram" &&
+          currentDraft.ratioId === "original" &&
+          (naturalRatio < 0.8 || naturalRatio > 1.91);
+        const safeRatioId = igDisallowed
+          ? getRecommendedRatioForService(svc, naturalRatio).id
+          : currentDraft.ratioId;
+
+        next[svc] = {
+          ...currentDraft,
+          ratioId: safeRatioId,
+          dirty: true,
+        };
       }
       return next;
     });
+    setAppliedNotice(
+      `Tüm ayarlar ${activeServices.length} mecranın tamamına uygulandı. Kaydetmek için aşağıdan 'Kırpmaları Kaydet'e basın.`
+    );
   };
 
   // Compute CSS positioning inside preview frame matching renderCroppedBlob math
@@ -297,6 +360,12 @@ export function ImageCropModal({
           ratioId: preset.id,
           ratioLabel: preset.label,
           enhanced: d.enhance,
+          zoom: d.zoom,
+          offsetX: d.offsetX,
+          offsetY: d.offsetY,
+          brandFrameEnabled: d.brandFrameEnabled,
+          frameHeadline: d.frameHeadline,
+          frameSubline: d.frameSubline,
         };
         nextCrops[svc] = cropInfo;
         cache.set(cacheKey, cropInfo);
@@ -445,6 +514,17 @@ export function ImageCropModal({
                     · {ratioTxt}
                   </span>
                 )}
+                {d?.brandFrameEnabled && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                      isSelected
+                        ? "bg-[#E30613] text-white"
+                        : "bg-[#14284B]/10 text-[#14284B]"
+                    }`}
+                  >
+                    Çerçeveli
+                  </span>
+                )}
               </button>
             );
           })}
@@ -502,7 +582,7 @@ export function ImageCropModal({
               {currentDraft.brandFrameEnabled && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3"
+                  className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between p-3"
                 >
                   <div className="self-start">
                     <img
@@ -656,7 +736,7 @@ export function ImageCropModal({
               </label>
 
               {currentDraft.brandFrameEnabled && (
-                <div className="space-y-2 pt-1 border-t border-slate-100">
+                <div className="space-y-2 pt-2 border-t border-slate-100">
                   <input
                     type="text"
                     value={currentDraft.frameHeadline}
@@ -665,7 +745,7 @@ export function ImageCropModal({
                     }
                     placeholder="Çerçeve başlığı..."
                     aria-label="Kurumsal çerçeve başlığı"
-                    className="w-full min-h-8 rounded-lg border border-slate-200 px-2.5 text-xs"
+                    className="w-full min-h-10 sm:min-h-8 rounded-lg border border-slate-200 px-2.5 text-xs"
                   />
                   <input
                     type="text"
@@ -675,11 +755,25 @@ export function ImageCropModal({
                     }
                     placeholder="Alt satır / konum (Opsiyonel)"
                     aria-label="Kurumsal çerçeve alt satırı"
-                    className="w-full min-h-8 rounded-lg border border-slate-200 px-2.5 text-xs"
+                    className="w-full min-h-10 sm:min-h-8 rounded-lg border border-slate-200 px-2.5 text-xs"
                   />
+                  <button
+                    type="button"
+                    onClick={applyFrameAndLightToAllServices}
+                    className="w-full min-h-8 px-2.5 rounded-lg bg-[#14284B]/8 hover:bg-[#14284B]/15 text-[#14284B] text-[11px] font-semibold transition-colors cursor-pointer"
+                  >
+                    Çerçeveyi Tüm Mecralara Uygula (Oranlar Korunur)
+                  </button>
                 </div>
               )}
             </div>
+
+            {appliedNotice && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-medium text-emerald-800 flex items-start gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{appliedNotice}</span>
+              </div>
+            )}
 
             <div className="flex flex-wrap gap-2">
               <button

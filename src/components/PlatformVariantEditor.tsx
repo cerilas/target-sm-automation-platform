@@ -436,6 +436,7 @@ export function PlatformVariantEditor({
                               <div className="absolute inset-x-0 bottom-0 px-1.5 py-1 bg-slate-900/65 text-[10px] text-white flex items-center justify-between gap-1">
                                 <span className="truncate">
                                   {crop?.ratioLabel || "Orijinal"}
+                                  {crop?.brandFrameEnabled ? " · Çerçeveli" : ""}
                                 </span>
                                 {onEditPhoto && !readOnly && (
                                   <button
