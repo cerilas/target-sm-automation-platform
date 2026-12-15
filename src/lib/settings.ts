@@ -58,10 +58,15 @@ export async function upsertSetting(key: string, value: string) {
     });
 }
 
-export async function getPublicSettingsPayload() {
+export async function getPublicSettingsPayload(origin?: string) {
   const { fetchLiveBufferChannels, getEffectiveBufferKey } = await import(
     "@/lib/buffer"
   );
+  const {
+    getEffectiveCanvaCredentials,
+    getCanvaCallbackUri,
+    getCanvaReturnUri,
+  } = await import("@/lib/canva");
 
   const db = await getDb();
   const allRows = await db.select().from(appSettings);
@@ -70,6 +75,19 @@ export async function getPublicSettingsPayload() {
   const geminiInfo = await getEffectiveGeminiKey();
   const bufferKeyInfo = await getEffectiveBufferKey();
   const bufferLive = await fetchLiveBufferChannels(bufferKeyInfo.apiKey);
+  const canvaCreds = await getEffectiveCanvaCredentials();
+
+  const resolvedOrigin =
+    origin?.trim() ||
+    (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000")
+      .trim()
+      .replace(/\/$/, "");
+
+  const canvaConnected = Boolean(
+    canvaCreds.clientId &&
+      canvaCreds.clientSecret &&
+      (map.get("canva_access_token") || map.get("canva_refresh_token"))
+  );
 
   const rawShareMode = map.get("buffer_share_mode") || "shareNow";
   const defaultShareMode: BufferShareMode =
@@ -93,6 +111,16 @@ export async function getPublicSettingsPayload() {
       channels: bufferLive.channels,
       error: bufferLive.error || null,
       defaultShareMode,
+    },
+    canva: {
+      configured: Boolean(canvaCreds.clientId && canvaCreds.clientSecret),
+      connected: canvaConnected,
+      source: canvaCreds.source,
+      maskedClientId: maskSecret(canvaCreds.clientId),
+      maskedClientSecret: maskSecret(canvaCreds.clientSecret),
+      userName: map.get("canva_user_name") || null,
+      redirectUri: getCanvaCallbackUri(resolvedOrigin),
+      returnUrl: getCanvaReturnUri(resolvedOrigin),
     },
     organizationProfile:
       map.get("organization_profile") || DEFAULT_ORG_PROFILE,

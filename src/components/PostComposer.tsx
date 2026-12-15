@@ -17,6 +17,7 @@ import {
   LayoutTemplate,
   Loader2,
   Megaphone,
+  Palette,
   Plus,
   RefreshCw,
   Send,
@@ -28,6 +29,7 @@ import { PlatformVariantEditor } from "@/components/PlatformVariantEditor";
 import { LocationPicker } from "@/components/LocationPicker";
 import { ImageCropModal } from "@/components/ImageCropModal";
 import { PosterGeneratorModal } from "@/components/PosterGeneratorModal";
+import { CanvaStudioModal } from "@/components/CanvaStudioModal";
 import {
   analyzeImageQuality,
   autoPreparePlatformCrops,
@@ -77,6 +79,7 @@ export function PostComposer() {
   } | null>(null);
   const [photoAdvice, setPhotoAdvice] = useState<string | null>(null);
   const [posterModalOpen, setPosterModalOpen] = useState(false);
+  const [canvaModalOpen, setCanvaModalOpen] = useState(false);
   const [includeEnglish, setIncludeEnglish] = useState(false);
 
   const [locationName, setLocationName] = useState(
@@ -504,7 +507,15 @@ export function PostComposer() {
               <h2 className="text-sm font-semibold text-slate-900">
                 1. Fotoğraflar &amp; Görsel
               </h2>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCanvaModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#7D2AE8]/25 bg-gradient-to-r from-[#00C4CC]/10 to-[#7D2AE8]/10 hover:from-[#00C4CC]/20 hover:to-[#7D2AE8]/20 text-[#5B21B6] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Palette className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Canva ile Tasarla</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setPosterModalOpen(true)}
@@ -1248,6 +1259,22 @@ export function PostComposer() {
         onClose={() => setPosterModalOpen(false)}
         onCreated={(posterPhoto) => {
           setPhotos((prev) => [...prev, posterPhoto]);
+          setPhotoAdvice(null);
+        }}
+      />
+
+      <CanvaStudioModal
+        open={canvaModalOpen}
+        defaultTitle={
+          title.trim() ||
+          buildAnswersPayload().find((a) => a.value)?.value ||
+          selectedType?.name ||
+          "GAÜN TARGET TTO Duyurusu"
+        }
+        services={getActiveServices()}
+        onClose={() => setCanvaModalOpen(false)}
+        onImported={(canvaPhoto) => {
+          setPhotos((prev) => [...prev, canvaPhoto]);
           setPhotoAdvice(null);
         }}
       />

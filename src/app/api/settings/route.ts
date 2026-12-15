@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { resolveCanvaAppOrigin } from "@/lib/canva";
 import { getPublicSettingsPayload, upsertSetting } from "@/lib/settings";
 
 const MODEL_SLUG_REGEX = /^[a-z0-9][a-z0-9._-]{1,80}$/i;
@@ -18,9 +19,11 @@ function normalizeModelId(raw: string): string | null {
   return cleaned;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   await connection();
-  const payload = await getPublicSettingsPayload();
+  const payload = await getPublicSettingsPayload(
+    resolveCanvaAppOrigin(request)
+  );
   return Response.json(payload);
 }
 
@@ -41,6 +44,14 @@ export async function PUT(request: Request) {
 
     if (typeof body.bufferApiKey === "string") {
       await upsertSetting("buffer_api_key", body.bufferApiKey.trim());
+    }
+
+    if (typeof body.canvaClientId === "string") {
+      await upsertSetting("canva_client_id", body.canvaClientId.trim());
+    }
+
+    if (typeof body.canvaClientSecret === "string") {
+      await upsertSetting("canva_client_secret", body.canvaClientSecret.trim());
     }
 
     if (
@@ -64,7 +75,9 @@ export async function PUT(request: Request) {
       );
     }
 
-    const payload = await getPublicSettingsPayload();
+    const payload = await getPublicSettingsPayload(
+      resolveCanvaAppOrigin(request)
+    );
     return Response.json(payload);
   } catch (error) {
     const message =

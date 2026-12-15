@@ -3,12 +3,17 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import {
   Building2,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Eye,
   EyeOff,
   Link2,
   Loader2,
+  LogIn,
+  LogOut,
+  Palette,
   Plus,
   RefreshCw,
   Save,
@@ -99,6 +104,19 @@ export function SettingsPanel() {
   );
   const [refreshingModels, setRefreshingModels] = useState(false);
 
+  // Canva Connect State
+  const [canvaClientId, setCanvaClientId] = useState("");
+  const [canvaClientSecret, setCanvaClientSecret] = useState("");
+  const [showCanvaSecret, setShowCanvaSecret] = useState(false);
+  const [canvaConfigured, setCanvaConfigured] = useState(false);
+  const [canvaConnected, setCanvaConnected] = useState(false);
+  const [maskedCanvaClientId, setMaskedCanvaClientId] = useState("");
+  const [maskedCanvaSecret, setMaskedCanvaSecret] = useState("");
+  const [canvaUserName, setCanvaUserName] = useState<string | null>(null);
+  const [canvaRedirectUri, setCanvaRedirectUri] = useState("");
+  const [canvaReturnUrl, setCanvaReturnUrl] = useState("");
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
   // Corporate Voice
   const [organizationProfile, setOrganizationProfile] = useState("");
 
@@ -137,6 +155,27 @@ export function SettingsPanel() {
       setBufferError(buffer.error || null);
       setBufferChannels(Array.isArray(buffer.channels) ? buffer.channels : []);
       setBufferShareMode(buffer.defaultShareMode || "shareNow");
+    }
+    const canva = data.canva as
+      | {
+          configured?: boolean;
+          connected?: boolean;
+          maskedClientId?: string;
+          maskedClientSecret?: string;
+          userName?: string | null;
+          redirectUri?: string;
+          returnUrl?: string;
+        }
+      | undefined;
+
+    if (canva) {
+      setCanvaConfigured(Boolean(canva.configured));
+      setCanvaConnected(Boolean(canva.connected));
+      setMaskedCanvaClientId(canva.maskedClientId || "");
+      setMaskedCanvaSecret(canva.maskedClientSecret || "");
+      setCanvaUserName(canva.userName || null);
+      setCanvaRedirectUri(canva.redirectUri || "");
+      setCanvaReturnUrl(canva.returnUrl || "");
     }
     if (typeof data.organizationProfile === "string") {
       setOrganizationProfile(data.organizationProfile);
@@ -242,6 +281,16 @@ export function SettingsPanel() {
         payload.bufferApiKey = enteredBufferKey;
       }
 
+      const enteredCanvaId = canvaClientId.trim();
+      if (enteredCanvaId) {
+        payload.canvaClientId = enteredCanvaId;
+      }
+
+      const enteredCanvaSecret = canvaClientSecret.trim();
+      if (enteredCanvaSecret) {
+        payload.canvaClientSecret = enteredCanvaSecret;
+      }
+
       const res = await fetch("/api/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -255,6 +304,8 @@ export function SettingsPanel() {
       applyPayload(data);
       setGeminiApiKey("");
       setBufferApiKey("");
+      setCanvaClientId("");
+      setCanvaClientSecret("");
 
       if (enteredGeminiKey) {
         await loadLiveModels();
@@ -744,7 +795,235 @@ export function SettingsPanel() {
         </div>
       </section>
 
-      {/* 3. Corporate Voice Profile */}
+      {/* 3. Canva Connect Integration */}
+      <section
+        id="canva-connect"
+        className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-gradient-to-br from-[#00C4CC]/15 to-[#7D2AE8]/15 text-[#6D28D9]">
+              <Palette className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-sm sm:text-base font-semibold text-slate-900">
+                Canva Tasarım &amp; Canva AI Entegrasyonu
+              </h2>
+              <p className="text-xs text-slate-500">
+                Kullanıcıların Canva hesaplarıyla giriş yapıp Canva Magic
+                Studio görsellerini tek tıkla içeri aktarabilmesi için OAuth
+                bilgileri.
+              </p>
+            </div>
+          </div>
+
+          {canvaConnected ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Canva Bağlı ({canvaUserName || "Aktif"})</span>
+            </span>
+          ) : canvaConfigured ? (
+            <span className="text-xs text-violet-700 bg-violet-50 border border-violet-200 px-3 py-1 rounded-full font-medium">
+              Canva Girişi Hazır
+            </span>
+          ) : (
+            <span className="text-xs text-slate-500 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full font-medium">
+              Opsiyonel · Kurulum Bekliyor
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor={`${baseId}-canva-id`}
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Canva Client ID
+            </label>
+            <input
+              id={`${baseId}-canva-id`}
+              type="text"
+              value={canvaClientId}
+              onChange={(e) => setCanvaClientId(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={
+                maskedCanvaClientId
+                  ? `Kayıtlı Client ID (${maskedCanvaClientId})`
+                  : "OC-..."
+              }
+              className="w-full min-h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs focus:border-[#14284B]"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${baseId}-canva-secret`}
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Canva Client Secret
+            </label>
+            <div className="relative flex items-center">
+              <input
+                id={`${baseId}-canva-secret`}
+                type={showCanvaSecret ? "text" : "password"}
+                value={canvaClientSecret}
+                onChange={(e) => setCanvaClientSecret(e.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={
+                  maskedCanvaSecret
+                    ? `Kayıtlı Secret (${maskedCanvaSecret})`
+                    : "cnvca..."
+                }
+                className="w-full min-h-10 rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs focus:border-[#14284B]"
+              />
+              <button
+                type="button"
+                aria-pressed={showCanvaSecret}
+                aria-label={
+                  showCanvaSecret
+                    ? "Canva secret gizle"
+                    : "Canva secret göster"
+                }
+                onClick={() => setShowCanvaSecret((s) => !s)}
+                className="absolute right-2.5 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+              >
+                {showCanvaSecret ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {(canvaRedirectUri || canvaReturnUrl) && (
+          <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 space-y-2 text-xs">
+            <p className="font-medium text-slate-700">
+              Canva Developers Portal (canva.com/developers) Adresleri:
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {canvaRedirectUri && (
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5">
+                  <span className="truncate text-[11px] font-mono text-slate-600">
+                    Redirect: {canvaRedirectUri}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(canvaRedirectUri);
+                      setCopiedField("redirect");
+                      setTimeout(() => setCopiedField(null), 1500);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#14284B] shrink-0 cursor-pointer"
+                  >
+                    {copiedField === "redirect" ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    <span>{copiedField === "redirect" ? "Kopyalandı" : "Kopyala"}</span>
+                  </button>
+                </div>
+              )}
+              {canvaReturnUrl && (
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-white border border-slate-200 px-2.5 py-1.5">
+                  <span className="truncate text-[11px] font-mono text-slate-600">
+                    Return: {canvaReturnUrl}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(canvaReturnUrl);
+                      setCopiedField("return");
+                      setTimeout(() => setCopiedField(null), 1500);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#14284B] shrink-0 cursor-pointer"
+                  >
+                    {copiedField === "return" ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    <span>{copiedField === "return" ? "Kopyalandı" : "Kopyala"}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <a
+            href="https://www.canva.com/developers/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#14284B] hover:underline"
+          >
+            <span>Canva Developer Portal</span>
+            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+          </a>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {canvaConnected && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await fetch("/api/canva/disconnect", { method: "POST" });
+                  setCanvaConnected(false);
+                  setCanvaUserName(null);
+                  setNotice({
+                    type: "success",
+                    text: "Canva hesap bağlantısı kaldırıldı.",
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-medium text-red-700 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Canva Çıkış</span>
+              </button>
+            )}
+
+            {canvaConfigured && (
+              <button
+                type="button"
+                onClick={() => {
+                  const popup = window.open(
+                    "/api/canva/auth?popup=1",
+                    "canva_oauth_settings",
+                    "width=600,height=740,scrollbars=yes,resizable=yes"
+                  );
+                  if (!popup) {
+                    window.open("/api/canva/auth?returnTo=/settings", "_self");
+                    return;
+                  }
+                  const timer = window.setInterval(async () => {
+                    if (popup.closed) {
+                      window.clearInterval(timer);
+                      const res = await fetch("/api/settings");
+                      const data = await res.json();
+                      applyPayload(data);
+                    }
+                  }, 600);
+                }}
+                className="inline-flex items-center gap-1.5 min-h-9 px-3.5 rounded-xl bg-gradient-to-r from-[#00A8B5] to-[#7D2AE8] text-white text-xs font-semibold hover:opacity-95 cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {canvaConnected
+                    ? "Farklı Canva Hesabı Bağla"
+                    : "Canva ile Giriş Yap"}
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Corporate Voice Profile */}
       <section className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#14284B]/8 text-[#14284B]">
