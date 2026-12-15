@@ -67,6 +67,7 @@ export function PostComposer() {
   const baseId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const newTypeDialogRef = useRef<HTMLDialogElement>(null);
+  const handledCanvaImportRef = useRef<string | null>(null);
 
   const [postTypes, setPostTypes] = useState<PostTypeItem[]>([]);
   const [selectedTypeId, setSelectedTypeId] = useState<string>("");
@@ -150,7 +151,8 @@ export function PostComposer() {
         if (typeof window !== "undefined") {
           const sp = new URLSearchParams(window.location.search);
           const importDesignId = sp.get("canva_import");
-          if (importDesignId) {
+          if (importDesignId && handledCanvaImportRef.current !== importDesignId) {
+            handledCanvaImportRef.current = importDesignId;
             router.replace("/");
             setFeedback({
               type: "info",

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { extractCanvaReturnDesignId } from "@/lib/canva";
 
@@ -5,6 +6,7 @@ export async function GET(request: Request) {
   const reqUrl = new URL(request.url);
   const correlationJwt = reqUrl.searchParams.get("correlation_jwt");
   const designId = await extractCanvaReturnDesignId(correlationJwt);
+  const returnNonce = crypto.randomUUID();
 
   const fallbackPath = designId
     ? `/?canva_import=${encodeURIComponent(designId)}`
@@ -31,33 +33,40 @@ export async function GET(request: Request) {
 <body>
   <div class="card">
     <h1>Tasarım Platforma Aktarılıyor…</h1>
-    <p id="status-msg">Canva tasarımınız TARGET TTO paylaşım ekranına gönderiliyor. Bu sekme kapanmazsa aşağıdaki butona dokunun.</p>
+    <p id="status-msg">Canva tasarımınız TARGET TTO paylaşım ekranına gönderiliyor. Bu sekme otomatik kapanmazsa aşağıdaki butona dokunun.</p>
     <a href="${fallbackPath}">Platforma Dön ve Görseli Al</a>
   </div>
   <script>
     (function () {
       var designId = ${JSON.stringify(designId)};
+      var nonce = ${JSON.stringify(returnNonce)};
       var fallbackUrl = ${JSON.stringify(fallbackPath)};
       var acked = false;
+      var msg = { type: "canva-design-returned", designId: designId, nonce: nonce };
 
-      try {
-        if (window.opener) {
-          window.opener.postMessage({ type: "canva-design-returned", designId: designId }, "*");
-        }
-      } catch (e) {}
+      function markAcked() {
+        if (acked) return;
+        acked = true;
+        var el = document.getElementById("status-msg");
+        if (el) el.textContent = "Tasarımınız ana sekmeye aktarıldı. Bu sekmeyi kapatabilirsiniz.";
+        setTimeout(function () { try { window.close(); } catch (e) {} }, 250);
+      }
 
       try {
         if (typeof BroadcastChannel !== "undefined") {
           var ch = new BroadcastChannel("target-tto-canva");
           ch.onmessage = function (ev) {
-            if (ev.data && ev.data.type === "canva-return-ack") {
-              acked = true;
-              var el = document.getElementById("status-msg");
-              if (el) el.textContent = "Tasarımınız ana sekmeye aktarıldı. Bu sekmeyi kapatabilirsiniz.";
-              setTimeout(function () { window.close(); }, 350);
+            if (ev.data && ev.data.type === "canva-return-ack" && ev.data.nonce === nonce) {
+              markAcked();
             }
           };
-          ch.postMessage({ type: "canva-design-returned", designId: designId });
+          ch.postMessage(msg);
+        }
+      } catch (e) {}
+
+      try {
+        if (window.opener) {
+          window.opener.postMessage(msg, window.location.origin);
         }
       } catch (e) {}
 
@@ -67,7 +76,7 @@ export async function GET(request: Request) {
         } else {
           try { window.close(); } catch (e) {}
         }
-      }, 650);
+      }, 950);
     })();
   </script>
 </body>

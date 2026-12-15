@@ -107,6 +107,9 @@ export function CanvaStudioModal({
   const [importingId, setImportingId] = useState<string | null>(null);
   const [uploadingFallback, setUploadingFallback] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const importInFlightRef = useRef<Set<string>>(new Set());
+  const handledNoncesRef = useRef<Set<string>>(new Set());
+  const recentAutoImportRef = useRef<Map<string, number>>(new Map());
 
   const enrichAndEmitPhoto = useCallback(
     async (rawPhoto: UploadedPhoto) => {
@@ -213,6 +216,10 @@ export function CanvaStudioModal({
 
   const handleImportDesign = useCallback(
     async (design: CanvaDesignItem) => {
+      if (importInFlightRef.current.has(design.id)) {
+        return;
+      }
+      importInFlightRef.current.add(design.id);
       setImportingId(design.id);
       setError(null);
       try {
@@ -236,6 +243,7 @@ export function CanvaStudioModal({
             : "Tasarım içe aktarılırken hata oluştu."
         );
       } finally {
+        importInFlightRef.current.delete(design.id);
         setImportingId(null);
       }
     },
@@ -245,8 +253,20 @@ export function CanvaStudioModal({
   useEffect(() => {
     if (!open) return;
 
-    const triggerReturnImport = (returnedDesignId?: string | null) => {
+    const triggerReturnImport = (
+      returnedDesignId?: string | null,
+      nonce?: string | null
+    ) => {
+      if (nonce) {
+        if (handledNoncesRef.current.has(nonce)) return;
+        handledNoncesRef.current.add(nonce);
+      }
       if (returnedDesignId) {
+        const now = Date.now();
+        const prevTs = recentAutoImportRef.current.get(returnedDesignId) || 0;
+        if (now - prevTs < 15_000) return;
+        recentAutoImportRef.current.set(returnedDesignId, now);
+
         void handleImportDesign({
           id: returnedDesignId,
           title: designTitle,
@@ -260,26 +280,32 @@ export function CanvaStudioModal({
       }
     };
 
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      bc = new BroadcastChannel("target-tto-canva");
+      bc.onmessage = (ev) => {
+        if (ev.data?.type === "canva-design-returned") {
+          bc?.postMessage({
+            type: "canva-return-ack",
+            nonce: ev.data?.nonce || null,
+          });
+          triggerReturnImport(ev.data?.designId, ev.data?.nonce);
+        }
+      };
+    }
+
     const onMsg = (ev: MessageEvent) => {
       if (ev.data?.type === "canva-auth-success") {
         void refreshCanvaState();
       } else if (ev.data?.type === "canva-auth-error") {
         setError(ev.data.error || "Canva girişi tamamlanamadı.");
       } else if (ev.data?.type === "canva-design-returned") {
-        triggerReturnImport(ev.data?.designId);
+        if (ev.data?.nonce && bc) {
+          bc.postMessage({ type: "canva-return-ack", nonce: ev.data.nonce });
+        }
+        triggerReturnImport(ev.data?.designId, ev.data?.nonce);
       }
     };
-
-    let bc: BroadcastChannel | null = null;
-    if (typeof BroadcastChannel !== "undefined") {
-      bc = new BroadcastChannel("target-tto-canva");
-      bc.onmessage = (ev) => {
-        if (ev.data?.type === "canva-design-returned") {
-          bc?.postMessage({ type: "canva-return-ack" });
-          triggerReturnImport(ev.data?.designId);
-        }
-      };
-    }
 
     const onFocus = () => {
       if (status?.connected) {
