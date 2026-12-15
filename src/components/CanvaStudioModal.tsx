@@ -374,39 +374,47 @@ export function CanvaStudioModal({
         ) : status?.connected ? (
           <>
             {/* Connected User Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
-              <div className="flex items-center gap-2 text-xs font-medium text-emerald-900">
-                <CheckCircle2
-                  className="w-4 h-4 text-emerald-600 shrink-0"
-                  aria-hidden="true"
-                />
-                <span>
-                  Canva Bağlı:{" "}
-                  <strong>{status.userName || "Canva Hesabı"}</strong>
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={fetchDesigns}
-                  disabled={loadingDesigns}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  <RefreshCw
-                    className={`w-3 h-3 ${loadingDesigns ? "animate-spin" : ""}`}
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-medium text-emerald-900">
+                  <CheckCircle2
+                    className="w-4 h-4 text-emerald-600 shrink-0"
                     aria-hidden="true"
                   />
-                  <span>Yenile</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDisconnectCanva}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-red-200 text-[11px] font-medium text-red-700 hover:bg-red-50 cursor-pointer"
-                >
-                  <LogOut className="w-3 h-3" aria-hidden="true" />
-                  <span>Çıkış Yap</span>
-                </button>
+                  <span>
+                    Canva Bağlı:{" "}
+                    <strong>{status.userName || "Canva Hesabı"}</strong>
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={fetchDesigns}
+                    disabled={loadingDesigns}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={`w-3 h-3 ${loadingDesigns ? "animate-spin" : ""}`}
+                      aria-hidden="true"
+                    />
+                    <span>Yenile</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDisconnectCanva}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-red-200 text-[11px] font-medium text-red-700 hover:bg-red-50 cursor-pointer"
+                  >
+                    <LogOut className="w-3 h-3" aria-hidden="true" />
+                    <span>Çıkış Yap</span>
+                  </button>
+                </div>
               </div>
+              <p className="text-[11px] text-emerald-800/80">
+                Canva editörü 403 verirse tarayıcınızda{" "}
+                <strong>{status.userName || "bağlı Canva"}</strong> hesabının
+                açık olduğundan emin olun; başka hesap için{" "}
+                <strong>Çıkış Yap</strong> diyerek bağlanabilirsiniz.
+              </p>
             </div>
 
             {/* Active Open Design Banner */}
@@ -549,7 +557,7 @@ export function CanvaStudioModal({
                       key={design.id}
                       className="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between shadow-2xs"
                     >
-                      <div className="aspect-4/3 bg-slate-100 relative overflow-hidden">
+                      <div className="aspect-4/3 bg-slate-100 border-b border-slate-100 relative overflow-hidden">
                         {design.thumbnailUrl ? (
                           <img
                             src={design.thumbnailUrl}
@@ -563,9 +571,24 @@ export function CanvaStudioModal({
                         )}
                       </div>
                       <div className="p-2.5 space-y-2">
-                        <p className="text-xs font-medium text-slate-900 truncate">
-                          {design.title}
-                        </p>
+                        <div>
+                          <p className="text-xs font-medium text-slate-900 truncate">
+                            {design.title}
+                          </p>
+                          {design.updatedAt && (
+                            <p className="text-[10px] text-slate-400">
+                              {new Date(design.updatedAt).toLocaleString(
+                                "tr-TR",
+                                {
+                                  day: "numeric",
+                                  month: "short",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                }
+                              )}
+                            </p>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1.5">
                           {design.editUrl && (
                             <a
