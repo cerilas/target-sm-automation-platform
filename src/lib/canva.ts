@@ -319,6 +319,59 @@ export async function getValidCanvaAccessToken(): Promise<string> {
   );
 }
 
+function appendCanvaTargetState(
+  rawUrl: string | null | undefined,
+  designId: string
+): string | null {
+  if (!rawUrl) return null;
+  try {
+    const targetStateObj = {
+      schema: "v1",
+      return_navigation: {
+        correlation_state: designId.slice(0, 50),
+      },
+    };
+    const encoded = Buffer.from(JSON.stringify(targetStateObj))
+      .toString("base64")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/g, "");
+    const u = new URL(rawUrl);
+    u.searchParams.set("target_state", encoded);
+    return u.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+export async function extractCanvaReturnDesignId(
+  correlationJwt: string | null | undefined
+): Promise<string | null> {
+  if (correlationJwt) {
+    try {
+      const parts = correlationJwt.split(".");
+      if (parts.length >= 2) {
+        const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+        const padded = b64 + "===".slice((b64.length + 3) % 4);
+        const json = JSON.parse(
+          Buffer.from(padded, "base64").toString("utf8")
+        ) as {
+          design_id?: string;
+          correlation_state?: string;
+        };
+        const candidate = (json.design_id || json.correlation_state || "").trim();
+        if (/^[A-Za-z0-9_-]{4,64}$/.test(candidate)) {
+          return candidate;
+        }
+      }
+    } catch {
+      // Ignore malformed JWT and fall back to active stored design
+    }
+  }
+  const saved = (await getSettingValue("canva_active_design_id")).trim();
+  return saved || null;
+}
+
 export async function listCanvaDesigns(
   limit = 16
 ): Promise<CanvaDesignSummary[]> {
@@ -353,7 +406,7 @@ export async function listCanvaDesigns(
   return (data.items || []).slice(0, limit).map((item) => ({
     id: item.id,
     title: item.title || "İsimsiz Canva Tasarımı",
-    editUrl: item.urls?.edit_url || null,
+    editUrl: appendCanvaTargetState(item.urls?.edit_url, item.id),
     viewUrl: item.urls?.view_url || null,
     thumbnailUrl: item.thumbnail?.url || null,
     updatedAt: item.updated_at
@@ -403,10 +456,12 @@ export async function createCanvaDesign(params: {
     );
   }
 
+  await upsertSetting("canva_active_design_id", data.design.id);
+
   return {
     id: data.design.id,
     title: data.design.title || params.title,
-    editUrl: data.design.urls?.edit_url || null,
+    editUrl: appendCanvaTargetState(data.design.urls?.edit_url, data.design.id),
     viewUrl: data.design.urls?.view_url || null,
     thumbnailUrl: data.design.thumbnail?.url || null,
     updatedAt: new Date().toISOString(),

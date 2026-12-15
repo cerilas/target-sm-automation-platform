@@ -211,20 +211,97 @@ export function CanvaStudioModal({
     };
   }, [open]);
 
+  const handleImportDesign = useCallback(
+    async (design: CanvaDesignItem) => {
+      setImportingId(design.id);
+      setError(null);
+      try {
+        const res = await fetch("/api/canva/export", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            designId: design.id,
+            title: design.title,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.photo) {
+          throw new Error(data.error || "Tasarım Canva'dan aktarılamadı.");
+        }
+        await enrichAndEmitPhoto(data.photo as UploadedPhoto);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Tasarım içe aktarılırken hata oluştu."
+        );
+      } finally {
+        setImportingId(null);
+      }
+    },
+    [enrichAndEmitPhoto]
+  );
+
   useEffect(() => {
     if (!open) return;
+
+    const triggerReturnImport = (returnedDesignId?: string | null) => {
+      if (returnedDesignId) {
+        void handleImportDesign({
+          id: returnedDesignId,
+          title: designTitle,
+          editUrl: null,
+          viewUrl: null,
+          thumbnailUrl: null,
+          updatedAt: null,
+        });
+      } else {
+        void fetchDesigns();
+      }
+    };
+
     const onMsg = (ev: MessageEvent) => {
       if (ev.data?.type === "canva-auth-success") {
-        refreshCanvaState();
+        void refreshCanvaState();
       } else if (ev.data?.type === "canva-auth-error") {
         setError(ev.data.error || "Canva girişi tamamlanamadı.");
       } else if (ev.data?.type === "canva-design-returned") {
-        fetchDesigns();
+        triggerReturnImport(ev.data?.designId);
       }
     };
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      bc = new BroadcastChannel("target-tto-canva");
+      bc.onmessage = (ev) => {
+        if (ev.data?.type === "canva-design-returned") {
+          bc?.postMessage({ type: "canva-return-ack" });
+          triggerReturnImport(ev.data?.designId);
+        }
+      };
+    }
+
+    const onFocus = () => {
+      if (status?.connected) {
+        void fetchDesigns();
+      }
+    };
+
     window.addEventListener("message", onMsg);
-    return () => window.removeEventListener("message", onMsg);
-  }, [open, refreshCanvaState, fetchDesigns]);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("message", onMsg);
+      window.removeEventListener("focus", onFocus);
+      bc?.close();
+    };
+  }, [
+    open,
+    designTitle,
+    status?.connected,
+    refreshCanvaState,
+    fetchDesigns,
+    handleImportDesign,
+  ]);
 
   const handleDisconnectCanva = async () => {
     await fetch("/api/canva/disconnect", { method: "POST" });
@@ -256,7 +333,7 @@ export function CanvaStudioModal({
       setActiveDesign(created);
       setDesigns((prev) => [created, ...prev.filter((d) => d.id !== created.id)]);
       if (created.editUrl) {
-        window.open(created.editUrl, "_blank", "noopener,noreferrer");
+        window.open(created.editUrl, "_blank");
       }
     } catch (err) {
       setError(
@@ -264,34 +341,6 @@ export function CanvaStudioModal({
       );
     } finally {
       setCreatingDesign(false);
-    }
-  };
-
-  const handleImportDesign = async (design: CanvaDesignItem) => {
-    setImportingId(design.id);
-    setError(null);
-    try {
-      const res = await fetch("/api/canva/export", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          designId: design.id,
-          title: design.title,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.photo) {
-        throw new Error(data.error || "Tasarım Canva'dan aktarılamadı.");
-      }
-      await enrichAndEmitPhoto(data.photo as UploadedPhoto);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Tasarım içe aktarılırken hata oluştu."
-      );
-    } finally {
-      setImportingId(null);
     }
   };
 
@@ -434,7 +483,7 @@ export function CanvaStudioModal({
                     <a
                       href={activeDesign.editUrl}
                       target="_blank"
-                      rel="noopener noreferrer"
+                      rel="opener"
                       className="inline-flex items-center gap-1 min-h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
                       <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -536,9 +585,14 @@ export function CanvaStudioModal({
 
             {/* Recent Canva Designs */}
             <div className="space-y-2.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Son Canva Tasarımlarım ({designs.length})
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Son Canva Tasarımlarım ({designs.length})
+                </h2>
+                <span className="text-[11px] text-slate-400">
+                  Boş açılan taslak sayfalar beyaz görünür
+                </span>
+              </div>
 
               {loadingDesigns ? (
                 <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-500">
@@ -557,15 +611,16 @@ export function CanvaStudioModal({
                       key={design.id}
                       className="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between shadow-2xs"
                     >
-                      <div className="aspect-4/3 bg-slate-100 border-b border-slate-100 relative overflow-hidden">
+                      <div className="aspect-4/3 bg-slate-100 border-b border-slate-200/80 p-1.5 relative overflow-hidden">
                         {design.thumbnailUrl ? (
                           <img
                             src={design.thumbnailUrl}
                             alt={design.title}
-                            className="w-full h-full object-cover"
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-contain rounded-lg bg-white shadow-2xs ring-1 ring-slate-200/80"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-slate-400">
+                          <div className="w-full h-full rounded-lg bg-white border border-dashed border-slate-200 flex items-center justify-center text-slate-400">
                             <Palette className="w-6 h-6" aria-hidden="true" />
                           </div>
                         )}
@@ -594,7 +649,7 @@ export function CanvaStudioModal({
                             <a
                               href={design.editUrl}
                               target="_blank"
-                              rel="noopener noreferrer"
+                              rel="opener"
                               className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
                             >
                               <ExternalLink

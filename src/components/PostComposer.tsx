@@ -147,13 +147,78 @@ export function PostComposer() {
               : liveChannels.map((c) => c.id)
           );
         }
-        if (
-          typeof window !== "undefined" &&
-          new URLSearchParams(window.location.search).get("canva") ===
-            "connected"
-        ) {
-          setCanvaModalOpen(true);
-          router.replace("/");
+        if (typeof window !== "undefined") {
+          const sp = new URLSearchParams(window.location.search);
+          const importDesignId = sp.get("canva_import");
+          if (importDesignId) {
+            router.replace("/");
+            setFeedback({
+              type: "info",
+              text: "Canva tasarımınız platforma aktarılıyor…",
+            });
+            fetch("/api/canva/export", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ designId: importDesignId }),
+            })
+              .then((r) => r.json())
+              .then(async (resData) => {
+                if (!resData?.photo) {
+                  throw new Error(
+                    resData?.error || "Canva tasarımı içeri aktarılamadı."
+                  );
+                }
+                const raw = resData.photo as UploadedPhoto;
+                const svcList = Array.isArray(settingsData?.buffer?.channels)
+                  ? Array.from(
+                      new Set<string>(
+                        (
+                          settingsData.buffer.channels as BufferChannelRecord[]
+                        ).map((c) => normalizeServiceKey(c.service))
+                      )
+                    )
+                  : ["linkedin", "instagram", "facebook"];
+                try {
+                  const quality = await analyzeImageQuality(raw.url);
+                  const platformCrops = await autoPreparePlatformCrops(
+                    raw,
+                    svcList.length > 0 ? svcList : ["linkedin", "instagram", "facebook"],
+                    quality
+                  );
+                  setPhotos((prev) => [
+                    ...prev,
+                    {
+                      ...raw,
+                      width: quality.width,
+                      height: quality.height,
+                      quality,
+                      platformCrops,
+                    },
+                  ]);
+                } catch {
+                  setPhotos((prev) => [...prev, raw]);
+                }
+                setFeedback({
+                  type: "success",
+                  text: "Canva tasarımınız başarıyla görsellere eklendi.",
+                });
+              })
+              .catch((err) => {
+                setFeedback({
+                  type: "error",
+                  text:
+                    err instanceof Error
+                      ? err.message
+                      : "Canva tasarımı aktarılamadı.",
+                });
+              });
+          } else if (
+            sp.get("canva") === "connected" ||
+            sp.get("canva") === "returned"
+          ) {
+            setCanvaModalOpen(true);
+            router.replace("/");
+          }
         }
       })
       .catch(() => {});
