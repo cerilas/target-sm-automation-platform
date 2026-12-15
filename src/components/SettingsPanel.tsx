@@ -242,6 +242,16 @@ export function SettingsPanel() {
           setAvailableModels(modelsData.models);
           setModelsSource(modelsData.source === "live" ? "live" : "fallback");
         }
+        if (
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("canva") ===
+            "connected"
+        ) {
+          setNotice({
+            type: "success",
+            text: "Canva hesabınız başarıyla bağlandı.",
+          });
+        }
       })
       .finally(() => setLoading(false));
   }, []);
@@ -988,27 +998,8 @@ export function SettingsPanel() {
             )}
 
             {canvaConfigured && (
-              <button
-                type="button"
-                onClick={() => {
-                  const popup = window.open(
-                    "/api/canva/auth?popup=1",
-                    "canva_oauth_settings",
-                    "width=600,height=740,scrollbars=yes,resizable=yes"
-                  );
-                  if (!popup) {
-                    window.open("/api/canva/auth?returnTo=/settings", "_self");
-                    return;
-                  }
-                  const timer = window.setInterval(async () => {
-                    if (popup.closed) {
-                      window.clearInterval(timer);
-                      const res = await fetch("/api/settings");
-                      const data = await res.json();
-                      applyPayload(data);
-                    }
-                  }, 600);
-                }}
+              <a
+                href="/api/canva/auth?returnTo=/settings"
                 className="inline-flex items-center gap-1.5 min-h-9 px-3.5 rounded-xl bg-gradient-to-r from-[#00A8B5] to-[#7D2AE8] text-white text-xs font-semibold hover:opacity-95 cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1017,7 +1008,7 @@ export function SettingsPanel() {
                     ? "Farklı Canva Hesabı Bağla"
                     : "Canva ile Giriş Yap"}
                 </span>
-              </button>
+              </a>
             )}
           </div>
         </div>

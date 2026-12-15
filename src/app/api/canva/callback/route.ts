@@ -104,7 +104,8 @@ export async function GET(request: Request) {
     }
 
     const safePath = result.returnTo.startsWith("/") ? result.returnTo : "/";
-    const redirectUrl = new URL(safePath, reqUrl.origin);
+    const baseOrigin = result.returnOrigin || reqUrl.origin;
+    const redirectUrl = new URL(safePath, baseOrigin);
     redirectUrl.searchParams.set("canva", "connected");
     return NextResponse.redirect(redirectUrl);
   } catch (error) {

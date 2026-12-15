@@ -7,9 +7,19 @@ export async function GET(request: Request) {
     const popup = reqUrl.searchParams.get("popup") === "1";
     const returnTo = reqUrl.searchParams.get("returnTo") || "/";
     const origin = resolveCanvaAppOrigin(request);
+    const referer = request.headers.get("referer");
+    let returnOrigin = origin;
+    if (referer) {
+      try {
+        returnOrigin = new URL(referer).origin;
+      } catch {
+        returnOrigin = origin;
+      }
+    }
 
     const authorizeUrl = await createCanvaAuthorizeUrl({
       origin,
+      returnOrigin,
       popup,
       returnTo,
     });

@@ -27,6 +27,7 @@ import type { UploadedPhoto } from "@/lib/types";
 interface CanvaStatus {
   configured: boolean;
   connected: boolean;
+  clientId?: string;
   userName: string | null;
   redirectUri: string;
   returnUrl: string;
@@ -224,25 +225,6 @@ export function CanvaStudioModal({
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
   }, [open, refreshCanvaState, fetchDesigns]);
-
-  const handleOpenCanvaLogin = () => {
-    setError(null);
-    const popup = window.open(
-      "/api/canva/auth?popup=1",
-      "canva_oauth_popup",
-      "width=600,height=740,scrollbars=yes,resizable=yes"
-    );
-    if (!popup) {
-      window.open("/api/canva/auth?returnTo=/", "_self");
-      return;
-    }
-    const timer = window.setInterval(() => {
-      if (popup.closed) {
-        window.clearInterval(timer);
-        refreshCanvaState();
-      }
-    }, 600);
-  };
 
   const handleDisconnectCanva = async () => {
     await fetch("/api/canva/disconnect", { method: "POST" });
@@ -646,14 +628,18 @@ export function CanvaStudioModal({
                 oluşturabilir ve tek tıkla bu paylaşıma aktarabilirsiniz.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleOpenCanvaLogin}
+            <a
+              href="/api/canva/auth?returnTo=/"
               className="inline-flex items-center gap-2 min-h-10 px-5 rounded-xl bg-gradient-to-r from-[#00A8B5] to-[#7D2AE8] text-white text-xs sm:text-sm font-semibold shadow-sm hover:opacity-95 cursor-pointer"
             >
               <LogIn className="w-4 h-4" aria-hidden="true" />
               <span>Canva ile Giriş Yap</span>
-            </button>
+            </a>
+            <p className="text-[11px] text-slate-500 max-w-md mx-auto">
+              Not: Canva entegrasyonu taslak durumundayken yalnızca uygulama
+              sahibi (<code className="text-slate-700">Collaborators</code>)
+              Canva hesabıyla yetkilendirilebilir.
+            </p>
           </div>
         ) : (
           /* API Credentials Not Added Yet -> Helpful Connect Guide + Instant Manual Launch */

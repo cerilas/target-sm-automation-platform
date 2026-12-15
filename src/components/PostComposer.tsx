@@ -147,9 +147,17 @@ export function PostComposer() {
               : liveChannels.map((c) => c.id)
           );
         }
+        if (
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("canva") ===
+            "connected"
+        ) {
+          setCanvaModalOpen(true);
+          router.replace("/");
+        }
       })
       .catch(() => {});
-  }, []);
+  }, [router]);
 
   const refreshBufferChannels = async () => {
     setSyncingChannels(true);

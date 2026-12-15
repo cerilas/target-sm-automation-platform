@@ -27,6 +27,7 @@ interface PendingOAuthState {
   state: string;
   codeVerifier: string;
   redirectUri: string;
+  returnOrigin: string;
   popup: boolean;
   returnTo: string;
   createdAt: number;
@@ -109,6 +110,7 @@ export async function getCanvaConnectionSummary(origin: string) {
 
 export async function createCanvaAuthorizeUrl(params: {
   origin: string;
+  returnOrigin?: string;
   popup: boolean;
   returnTo: string;
 }): Promise<string> {
@@ -130,6 +132,7 @@ export async function createCanvaAuthorizeUrl(params: {
     state,
     codeVerifier,
     redirectUri,
+    returnOrigin: (params.returnOrigin || params.origin).replace(/\/$/, ""),
     popup: params.popup,
     returnTo: params.returnTo,
     createdAt: Date.now(),
@@ -195,7 +198,12 @@ async function exchangeTokenForm(
 export async function completeCanvaOAuthCallback(params: {
   code: string;
   state: string;
-}): Promise<{ popup: boolean; returnTo: string; userName: string | null }> {
+}): Promise<{
+  popup: boolean;
+  returnOrigin: string;
+  returnTo: string;
+  userName: string | null;
+}> {
   const rawPending = (await getSettingValue("canva_oauth_pending")).trim();
   if (!rawPending) {
     throw new Error("Bekleyen Canva OAuth oturumu bulunamadı.");
@@ -231,6 +239,7 @@ export async function completeCanvaOAuthCallback(params: {
 
   return {
     popup: pending.popup,
+    returnOrigin: pending.returnOrigin || "",
     returnTo: pending.returnTo || "/",
     userName,
   };
