@@ -296,6 +296,17 @@ export async function publishPostViaBuffer(params: {
   let hasFailure = false;
 
   for (const channel of targetChannels) {
+    const existingResult = results[channel.id];
+    if (
+      existingResult &&
+      (existingResult.status === "published" ||
+        existingResult.status === "queued" ||
+        existingResult.status === "drafted")
+    ) {
+      // Never duplicate posts to channels that already succeeded in an earlier attempt
+      continue;
+    }
+
     const serviceKey = normalizeServiceKey(channel.service);
     const meta = getServiceMeta(serviceKey);
     const publicPhotoUrls = resolvePublicUrlsForService(serviceKey);
@@ -345,9 +356,10 @@ export async function publishPostViaBuffer(params: {
     }
 
     if (serviceKey === "instagram") {
+      // Buffer requires type: "post" even for multi-image carousels; multiple assets automatically publish as an IG carousel
       input.metadata = {
         instagram: {
-          type: publicPhotoUrls.length > 1 ? "carousel" : "post",
+          type: "post",
           shouldShareToFeed: true,
         },
       };

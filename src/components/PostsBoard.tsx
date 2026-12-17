@@ -1112,9 +1112,11 @@ export function PostsBoard() {
                       <>
                         <Rocket className="w-4 h-4" aria-hidden="true" />
                         <span>
-                          {activePost.status === "approved"
-                            ? "Paylaş"
-                            : "Onayla ve Paylaş"}
+                          {activePost.status === "failed"
+                            ? "Başarısız Kanalları Tekrar Dene"
+                            : activePost.status === "approved"
+                              ? "Paylaş"
+                              : "Onayla ve Paylaş"}
                         </span>
                       </>
                     )}
@@ -1153,11 +1155,18 @@ export function PostsBoard() {
                   : normalizeServiceKey(targetId);
                 const meta = getServiceMeta(svc);
                 const variant = activePost.variants[svc];
+                const prevRes = activePost.publishResults?.[targetId];
+                const alreadySent =
+                  prevRes?.status === "published" ||
+                  prevRes?.status === "queued" ||
+                  prevRes?.status === "drafted";
 
                 return (
                   <li
                     key={targetId}
-                    className="flex items-center justify-between gap-2 font-medium text-slate-800"
+                    className={`flex items-center justify-between gap-2 font-medium ${
+                      alreadySent ? "text-slate-400" : "text-slate-800"
+                    }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span
@@ -1170,8 +1179,9 @@ export function PostsBoard() {
                       </span>
                     </span>
                     <span className="text-slate-400 shrink-0">
-                      {variant?.text?.length || 0} kr ·{" "}
-                      {variant?.hashtags?.length || 0} etiket
+                      {alreadySent
+                        ? "Yayında (Atlanacak)"
+                        : `${variant?.text?.length || 0} kr · ${variant?.hashtags?.length || 0} etiket`}
                     </span>
                   </li>
                 );
