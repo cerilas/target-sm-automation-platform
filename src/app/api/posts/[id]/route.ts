@@ -2,7 +2,7 @@ import { connection, type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { posts } from "@/db/schema";
-import type { PostStatus } from "@/lib/types";
+import type { PostMediaOptions, PostStatus } from "@/lib/types";
 
 function serializePost(row: typeof posts.$inferSelect) {
   return {
@@ -56,6 +56,12 @@ export async function PATCH(
     if (typeof body.title === "string") updates.title = body.title.trim();
     if (Array.isArray(body.answers)) updates.answers = body.answers;
     if (Array.isArray(body.photos)) updates.photos = body.photos;
+    if (body.mediaOptions !== undefined) {
+      updates.mediaOptions =
+        body.mediaOptions && typeof body.mediaOptions === "object"
+          ? (body.mediaOptions as PostMediaOptions)
+          : null;
+    }
     if (typeof body.locationName === "string")
       updates.locationName = body.locationName.trim();
     if (body.locationLat !== undefined)

@@ -90,6 +90,84 @@ export function getRecommendedRatioForService(
   return CROP_PRESETS.find((p) => p.id === "original")!;
 }
 
+export function isVideoFile(file: File): boolean {
+  const type = (file.type || "").toLowerCase();
+  if (type.startsWith("video/")) return true;
+  return /\.(mp4|mov|m4v|webm)$/i.test(file.name || "");
+}
+
+export async function analyzeVideoFile(file: File): Promise<{
+  width: number;
+  height: number;
+  durationSec: number;
+  quality: ImageQualityReport;
+}> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const meta = await new Promise<{
+      width: number;
+      height: number;
+      durationSec: number;
+    }>((resolve, reject) => {
+      const video = document.createElement("video");
+      video.preload = "metadata";
+      video.muted = true;
+      video.onloadedmetadata = () => {
+        resolve({
+          width: video.videoWidth || 1080,
+          height: video.videoHeight || 1920,
+          durationSec: Math.round(video.duration || 0),
+        });
+      };
+      video.onerror = () => reject(new Error("Video metadata okunamadı."));
+      video.src = objectUrl;
+    });
+
+    const ratio = Number((meta.width / Math.max(1, meta.height)).toFixed(2));
+    const issues: string[] = [];
+    let status: "good" | "warning" | "poor" = "good";
+    let score = 95;
+
+    if (meta.width < 540 && meta.height < 540) {
+      status = "poor";
+      score -= 35;
+      issues.push(
+        `Video çözünürlüğü düşük (${meta.width}×${meta.height}). En az 720p önerilir.`
+      );
+    }
+    if (meta.durationSec > 90) {
+      if (status === "good") status = "warning";
+      score -= 12;
+      issues.push(
+        `Video süresi ${meta.durationSec} sn. Instagram Reels ve YouTube Shorts için 90 sn altı önerilir (Story için ilk 60 sn önemlidir).`
+      );
+    }
+    if (ratio > 1.1) {
+      if (status === "good") status = "warning";
+      score -= 10;
+      issues.push(
+        "Video yatay formatta görünüyor; Reels, Shorts ve Story için 9:16 dikey video daha yüksek etkileşim sağlar."
+      );
+    }
+
+    return {
+      ...meta,
+      quality: {
+        width: meta.width,
+        height: meta.height,
+        aspectRatio: ratio,
+        sharpness: 85,
+        brightness: 120,
+        score: Math.max(0, score),
+        status,
+        issues,
+      },
+    };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export function isHeicFile(file: File): boolean {
   const type = (file.type || "").toLowerCase();
   if (

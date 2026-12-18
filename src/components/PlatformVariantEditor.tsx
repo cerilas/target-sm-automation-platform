@@ -420,31 +420,44 @@ export function PlatformVariantEditor({
                         {photos.slice(0, 3).map((photo) => {
                           const crop = photo.platformCrops?.[tab.service];
                           const displayUrl = crop?.url || photo.url;
+                          const isVideo = photo.mediaType === "video";
                           return (
                             <div
                               key={photo.id}
                               className="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-100"
                             >
-                              <img
-                                src={displayUrl}
-                                alt={photo.originalName}
-                                width={320}
-                                height={220}
-                                loading="lazy"
-                                className="w-full h-28 object-cover"
-                              />
-                              <div className="absolute inset-x-0 bottom-0 px-1.5 py-1 bg-slate-900/65 text-[10px] text-white flex items-center justify-between gap-1">
+                              {isVideo ? (
+                                <video
+                                  src={photo.url}
+                                  poster={photo.thumbnailUrl}
+                                  muted
+                                  playsInline
+                                  controls
+                                  className="w-full h-28 object-cover bg-slate-900"
+                                />
+                              ) : (
+                                <img
+                                  src={displayUrl}
+                                  alt={photo.originalName}
+                                  width={320}
+                                  height={220}
+                                  loading="lazy"
+                                  className="w-full h-28 object-cover"
+                                />
+                              )}
+                              <div className="absolute inset-x-0 bottom-0 px-1.5 py-1 bg-slate-900/65 text-[10px] text-white flex items-center justify-between gap-1 pointer-events-none">
                                 <span className="truncate">
-                                  {crop?.ratioLabel || "Orijinal"}
-                                  {crop?.brandFrameEnabled ? " · Çerçeveli" : ""}
+                                  {isVideo
+                                    ? `Video${photo.durationSec ? ` · ${photo.durationSec} sn` : ""}`
+                                    : `${crop?.ratioLabel || "Orijinal"}${crop?.brandFrameEnabled ? " · Çerçeveli" : ""}`}
                                 </span>
-                                {onEditPhoto && !readOnly && (
+                                {!isVideo && onEditPhoto && !readOnly && (
                                   <button
                                     type="button"
                                     onClick={() =>
                                       onEditPhoto(photo, tab.service)
                                     }
-                                    className="underline font-medium shrink-0 cursor-pointer"
+                                    className="underline font-medium shrink-0 cursor-pointer pointer-events-auto"
                                   >
                                     Ayarla
                                   </button>

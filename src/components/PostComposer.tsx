@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   Crop,
+  Film,
   Globe,
   Handshake,
   ImagePlus,
@@ -32,16 +33,20 @@ import { PosterGeneratorModal } from "@/components/PosterGeneratorModal";
 import { CanvaStudioModal } from "@/components/CanvaStudioModal";
 import {
   analyzeImageQuality,
+  analyzeVideoFile,
   autoPreparePlatformCrops,
   getPhotoThumbnailDisplay,
+  isVideoFile,
   normalizeImageFileForUpload,
 } from "@/lib/image-tools";
+import { renderStoryCardFromPhoto } from "@/lib/brand-studio";
 import {
   getServiceMeta,
   normalizeServiceKey,
   type BufferChannelRecord,
   type PlatformVariants,
   type PostAnswer,
+  type PostMediaOptions,
   type PostTypeItem,
   type UploadedPhoto,
 } from "@/lib/types";
@@ -82,6 +87,12 @@ export function PostComposer() {
   const [posterModalOpen, setPosterModalOpen] = useState(false);
   const [canvaModalOpen, setCanvaModalOpen] = useState(false);
   const [includeEnglish, setIncludeEnglish] = useState(false);
+  const [mediaOptions, setMediaOptions] = useState<PostMediaOptions>({
+    instagramFormat: "post",
+    facebookFormat: "post",
+    alsoShareStory: false,
+    youtubeShort: true,
+  });
 
   const [locationName, setLocationName] = useState(
     "Gaziantep Üniversitesi TARGET TTO"
@@ -260,47 +271,100 @@ export function PostComposer() {
     setFeedback(null);
 
     try {
-      const formData = new FormData();
-      const normalizedFiles = await Promise.all(
-        Array.from(files).map((f) => normalizeImageFileForUpload(f))
-      );
-      normalizedFiles.forEach((f) => formData.append("files", f));
+      const fileList = Array.from(files);
+      const videoFiles = fileList.filter((f) => isVideoFile(f));
+      const imageFiles = fileList.filter((f) => !isVideoFile(f));
+      const nextAdded: UploadedPhoto[] = [];
 
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
+      if (imageFiles.length > 0) {
+        const formData = new FormData();
+        const normalizedFiles = await Promise.all(
+          imageFiles.map((f) => normalizeImageFileForUpload(f))
+        );
+        normalizedFiles.forEach((f) => formData.append("files", f));
 
-      if (!res.ok) {
-        throw new Error(data.error || "Fotoğraf yüklenemedi.");
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Fotoğraf yüklenemedi.");
+        }
+
+        if (Array.isArray(data.photos)) {
+          const services = getActiveServices();
+          for (const rawPhoto of data.photos as UploadedPhoto[]) {
+            try {
+              const quality = await analyzeImageQuality(rawPhoto.url);
+              const platformCrops = await autoPreparePlatformCrops(
+                rawPhoto,
+                services,
+                quality
+              );
+              nextAdded.push({
+                ...rawPhoto,
+                mediaType: "image",
+                width: quality.width,
+                height: quality.height,
+                quality,
+                platformCrops,
+              });
+            } catch {
+              nextAdded.push({ ...rawPhoto, mediaType: "image" });
+            }
+          }
+        }
       }
 
-      if (Array.isArray(data.photos)) {
-        const services = getActiveServices();
-        const enriched: UploadedPhoto[] = [];
-
-        for (const rawPhoto of data.photos as UploadedPhoto[]) {
+      if (videoFiles.length > 0) {
+        for (const vf of videoFiles) {
+          let vMeta: Awaited<ReturnType<typeof analyzeVideoFile>> | null =
+            null;
           try {
-            const quality = await analyzeImageQuality(rawPhoto.url);
-            const platformCrops = await autoPreparePlatformCrops(
-              rawPhoto,
-              services,
-              quality
-            );
-            enriched.push({
-              ...rawPhoto,
-              width: quality.width,
-              height: quality.height,
-              quality,
-              platformCrops,
-            });
+            vMeta = await analyzeVideoFile(vf);
           } catch {
-            enriched.push(rawPhoto);
+            vMeta = null;
+          }
+
+          const vForm = new FormData();
+          vForm.append("files", vf);
+          const vRes = await fetch("/api/upload-video", {
+            method: "POST",
+            body: vForm,
+          });
+          const vData = await vRes.json();
+          if (!vRes.ok) {
+            throw new Error(vData.error || "Video yüklenemedi.");
+          }
+          if (Array.isArray(vData.photos)) {
+            for (const rawVid of vData.photos as UploadedPhoto[]) {
+              nextAdded.push({
+                ...rawVid,
+                mediaType: "video",
+                width: rawVid.width || vMeta?.width,
+                height: rawVid.height || vMeta?.height,
+                durationSec: rawVid.durationSec || vMeta?.durationSec,
+                quality: vMeta?.quality,
+              });
+            }
           }
         }
 
-        setPhotos((prev) => [...prev, ...enriched]);
+        // Automatically select Reels/Shorts defaults when video is uploaded
+        setMediaOptions((prev) => ({
+          ...prev,
+          instagramFormat: "reel",
+          facebookFormat:
+            vMetaIsVertical(nextAdded.find((x) => x.mediaType === "video"))
+              ? "reel"
+              : "post",
+          youtubeShort: true,
+        }));
+      }
+
+      if (nextAdded.length > 0) {
+        setPhotos((prev) => [...prev, ...nextAdded]);
         setPhotoAdvice(null);
       }
     } catch (err) {
@@ -315,6 +379,10 @@ export function PostComposer() {
       }
     }
   };
+
+  function vMetaIsVertical(item?: UploadedPhoto) {
+    return Boolean(item?.width && item?.height && item.height >= item.width);
+  }
 
   const toggleChannel = (channelId: string) => {
     setSelectedChannelIds((prev) => {
@@ -434,6 +502,28 @@ export function PostComposer() {
     setFeedback(null);
 
     try {
+      let preparedPhotos = photos;
+      const needsStoryCard =
+        Boolean(mediaOptions.alsoShareStory) ||
+        mediaOptions.instagramFormat === "story" ||
+        mediaOptions.facebookFormat === "story";
+      const hasVideo = photos.some((p) => p.mediaType === "video");
+      const firstImage = photos.find((p) => p.mediaType !== "video");
+
+      if (needsStoryCard && !hasVideo && firstImage && !firstImage.storyCrop) {
+        const storyCrop = await renderStoryCardFromPhoto(firstImage, {
+          headline:
+            title.trim() ||
+            buildAnswersPayload().find((a) => a.value)?.value ||
+            selectedType.name,
+          subline: locationName,
+        });
+        preparedPhotos = photos.map((p) =>
+          p.id === firstImage.id ? { ...p, storyCrop } : p
+        );
+        setPhotos(preparedPhotos);
+      }
+
       const res = await fetch("/api/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -441,7 +531,8 @@ export function PostComposer() {
           postTypeId: selectedType.id,
           title: title.trim() || `${selectedType.name} Paylaşımı`,
           answers: buildAnswersPayload(),
-          photos,
+          photos: preparedPhotos,
+          mediaOptions,
           locationName,
           locationLat,
           locationLng,
@@ -617,7 +708,7 @@ export function PostComposer() {
                 ref={fileInputRef}
                 id={`${baseId}-photo-upload`}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif,.heic,.heif,image/heic,image/heif"
+                accept="image/jpeg,image/png,image/webp,image/gif,.heic,.heif,image/heic,image/heif,video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.m4v,.webm"
                 multiple
                 onChange={(e) => handlePhotoUpload(e.target.files)}
                 className="sr-only"
@@ -639,11 +730,11 @@ export function PostComposer() {
                 )}
                 <span className="text-xs sm:text-sm font-medium text-slate-800">
                   {uploading
-                    ? "Fotoğraflar hazırlanıyor ve yükleniyor…"
-                    : "Fotoğraf seçin veya buraya sürükleyin"}
+                    ? "Medyalar hazırlanıyor ve yükleniyor…"
+                    : "Fotoğraf veya video seçin, ya da sürükleyin"}
                 </span>
                 <span className="text-xs text-slate-400">
-                  JPG, PNG, WebP, iPhone HEIC · Çoklu fotoğraf seçebilirsiniz
+                  JPG, PNG, WebP, iPhone HEIC veya Video (MP4, MOV — Reels / Shorts / Story)
                 </span>
               </label>
             </div>
@@ -653,6 +744,7 @@ export function PostComposer() {
                 <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {photos.map((photo) => {
                     const q = photo.quality;
+                    const isVideo = photo.mediaType === "video";
                     const thumb = getPhotoThumbnailDisplay(photo);
                     const badgeColor =
                       q?.status === "poor"
@@ -672,15 +764,33 @@ export function PostComposer() {
                         key={photo.id}
                         className="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 flex flex-col"
                       >
-                        <div className="relative aspect-4/3">
-                          <img
-                            src={thumb.url}
-                            alt={photo.originalName}
-                            width={240}
-                            height={180}
-                            className="w-full h-full object-cover"
-                          />
-                          {thumb.hasBrandFrame ? (
+                        <div className="relative aspect-4/3 bg-slate-900">
+                          {isVideo ? (
+                            <video
+                              src={photo.url}
+                              poster={photo.thumbnailUrl}
+                              muted
+                              playsInline
+                              controls
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <img
+                              src={thumb.url}
+                              alt={photo.originalName}
+                              width={240}
+                              height={180}
+                              className="w-full h-full object-cover"
+                            />
+                          )}
+                          {isVideo ? (
+                            <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold shadow-2xs bg-[#7D2AE8] text-white pointer-events-none">
+                              <Film className="w-2.5 h-2.5" aria-hidden="true" />
+                              <span>
+                                Video{photo.durationSec ? ` · ${photo.durationSec}sn` : ""}
+                              </span>
+                            </span>
+                          ) : thumb.hasBrandFrame ? (
                             <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold shadow-2xs bg-[#14284B] text-white">
                               TARGET Çerçeveli
                             </span>
@@ -700,7 +810,7 @@ export function PostComposer() {
                                 prev.filter((p) => p.id !== photo.id)
                               )
                             }
-                            aria-label={`${photo.originalName} fotoğrafını kaldır`}
+                            aria-label={`${photo.originalName} medyasını kaldır`}
                             className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-slate-900/75 text-white hover:bg-red-600 transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -713,19 +823,216 @@ export function PostComposer() {
                               ? `${photo.width}×${photo.height}`
                               : photo.originalName}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => setEditingPhoto({ photo })}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#14284B] hover:underline shrink-0 cursor-pointer"
-                          >
-                            <Crop className="w-3 h-3" aria-hidden="true" />
-                            <span>Kırp / Ayarla</span>
-                          </button>
+                          {isVideo ? (
+                            <span className="text-[10px] font-semibold text-violet-700 shrink-0">
+                              Reels / Shorts
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setEditingPhoto({ photo })}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#14284B] hover:underline shrink-0 cursor-pointer"
+                            >
+                              <Crop className="w-3 h-3" aria-hidden="true" />
+                              <span>Kırp / Ayarla</span>
+                            </button>
+                          )}
                         </div>
                       </li>
                     );
                   })}
-                </ul>
+                  </ul>
+
+                {/* Format & Story Options (Reels / Shorts / Story 9:16) */}
+                {(() => {
+                  const hasVideo = photos.some((p) => p.mediaType === "video");
+                  const activeServices = getActiveServices();
+                  const hasIgOrFb =
+                    activeServices.includes("instagram") ||
+                    activeServices.includes("facebook");
+                  const hasYt = activeServices.includes("youtube");
+
+                  if (!hasIgOrFb && !hasYt && !hasVideo) return null;
+
+                  const photoMode: "post" | "both" | "story" =
+                    mediaOptions.instagramFormat === "story" ||
+                    mediaOptions.facebookFormat === "story"
+                      ? "story"
+                      : mediaOptions.alsoShareStory
+                        ? "both"
+                        : "post";
+
+                  return (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/75 p-3 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-800">
+                          {hasVideo
+                            ? "Video Paylaşım Türü (Reels / Shorts / Story)"
+                            : "Instagram & Facebook Story Seçeneği"}
+                        </span>
+                        {photos.some((p) => p.storyCrop) && (
+                          <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                            9:16 Story Görseli Hazır
+                          </span>
+                        )}
+                      </div>
+
+                      {hasVideo ? (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {activeServices.includes("instagram") && (
+                              <div className="space-y-1">
+                                <span className="block text-[11px] font-medium text-slate-500">
+                                  Instagram Formatı
+                                </span>
+                                <div className="grid grid-cols-3 gap-1">
+                                  {(
+                                    [
+                                      { id: "reel", label: "Reels" },
+                                      { id: "story", label: "Story" },
+                                      { id: "post", label: "Gönderi" },
+                                    ] as const
+                                  ).map((opt) => (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setMediaOptions((prev) => ({
+                                          ...prev,
+                                          instagramFormat: opt.id,
+                                        }))
+                                      }
+                                      className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-all ${
+                                        (mediaOptions.instagramFormat ||
+                                          "reel") === opt.id
+                                          ? "border-[#14284B] bg-[#14284B] text-white"
+                                          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {activeServices.includes("facebook") && (
+                              <div className="space-y-1">
+                                <span className="block text-[11px] font-medium text-slate-500">
+                                  Facebook Formatı
+                                </span>
+                                <div className="grid grid-cols-3 gap-1">
+                                  {(
+                                    [
+                                      { id: "reel", label: "Reels" },
+                                      { id: "post", label: "Gönderi" },
+                                      { id: "story", label: "Story" },
+                                    ] as const
+                                  ).map((opt) => (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setMediaOptions((prev) => ({
+                                          ...prev,
+                                          facebookFormat: opt.id,
+                                        }))
+                                      }
+                                      className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-all ${
+                                        (mediaOptions.facebookFormat ||
+                                          "post") === opt.id
+                                          ? "border-[#14284B] bg-[#14284B] text-white"
+                                          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap gap-3 pt-1">
+                            {hasIgOrFb && (
+                              <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(mediaOptions.alsoShareStory)}
+                                  onChange={(e) =>
+                                    setMediaOptions((prev) => ({
+                                      ...prev,
+                                      alsoShareStory: e.target.checked,
+                                    }))
+                                  }
+                                  className="accent-[#14284B] w-3.5 h-3.5 rounded cursor-pointer"
+                                />
+                                <span>Ayrıca IG &amp; FB Story olarak da paylaş</span>
+                              </label>
+                            )}
+                            {hasYt && (
+                              <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={mediaOptions.youtubeShort !== false}
+                                  onChange={(e) =>
+                                    setMediaOptions((prev) => ({
+                                      ...prev,
+                                      youtubeShort: e.target.checked,
+                                    }))
+                                  }
+                                  className="accent-[#14284B] w-3.5 h-3.5 rounded cursor-pointer"
+                                />
+                                <span>YouTube Shorts olarak paylaş</span>
+                              </label>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(
+                              [
+                                { id: "post", label: "Sadece Gönderi" },
+                                { id: "both", label: "Gönderi + Story" },
+                                { id: "story", label: "Sadece Story" },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() =>
+                                  setMediaOptions((prev) => ({
+                                    ...prev,
+                                    instagramFormat:
+                                      opt.id === "story" ? "story" : "post",
+                                    facebookFormat:
+                                      opt.id === "story" ? "story" : "post",
+                                    alsoShareStory: opt.id === "both",
+                                  }))
+                                }
+                                className={`px-2.5 py-2 rounded-xl border text-[11px] font-medium cursor-pointer transition-all ${
+                                  photoMode === opt.id
+                                    ? "border-[#14284B] bg-[#14284B] text-white shadow-2xs"
+                                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                          {photoMode !== "post" && (
+                            <p className="text-[11px] text-slate-500">
+                              Onay / kayıt sırasında ilk görselden otomatik{" "}
+                              <strong>9:16 TARGET Story</strong> görseli üretilir
+                              ve Instagram / Facebook Story olarak da paylaşılır.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {photos.some(
                   (p) =>
@@ -770,7 +1077,198 @@ export function PostComposer() {
                                 {p.quality?.issues.map((msg, idx) => (
                                   <li key={idx}>{msg}</li>
                                 ))}
-                              </ul>
+                                </ul>
+
+                {/* Format & Story Options (Reels / Shorts / Story 9:16) */}
+                {(() => {
+                  const hasVideo = photos.some((p) => p.mediaType === "video");
+                  const activeServices = getActiveServices();
+                  const hasIgOrFb =
+                    activeServices.includes("instagram") ||
+                    activeServices.includes("facebook");
+                  const hasYt = activeServices.includes("youtube");
+
+                  if (!hasIgOrFb && !hasYt && !hasVideo) return null;
+
+                  const photoMode: "post" | "both" | "story" =
+                    mediaOptions.instagramFormat === "story" ||
+                    mediaOptions.facebookFormat === "story"
+                      ? "story"
+                      : mediaOptions.alsoShareStory
+                        ? "both"
+                        : "post";
+
+                  return (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/75 p-3 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-800">
+                          {hasVideo
+                            ? "Video Paylaşım Türü (Reels / Shorts / Story)"
+                            : "Instagram & Facebook Story Seçeneği"}
+                        </span>
+                        {photos.some((p) => p.storyCrop) && (
+                          <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                            9:16 Story Görseli Hazır
+                          </span>
+                        )}
+                      </div>
+
+                      {hasVideo ? (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {activeServices.includes("instagram") && (
+                              <div className="space-y-1">
+                                <span className="block text-[11px] font-medium text-slate-500">
+                                  Instagram Formatı
+                                </span>
+                                <div className="grid grid-cols-3 gap-1">
+                                  {(
+                                    [
+                                      { id: "reel", label: "Reels" },
+                                      { id: "story", label: "Story" },
+                                      { id: "post", label: "Gönderi" },
+                                    ] as const
+                                  ).map((opt) => (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setMediaOptions((prev) => ({
+                                          ...prev,
+                                          instagramFormat: opt.id,
+                                        }))
+                                      }
+                                      className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-all ${
+                                        (mediaOptions.instagramFormat ||
+                                          "reel") === opt.id
+                                          ? "border-[#14284B] bg-[#14284B] text-white"
+                                          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {activeServices.includes("facebook") && (
+                              <div className="space-y-1">
+                                <span className="block text-[11px] font-medium text-slate-500">
+                                  Facebook Formatı
+                                </span>
+                                <div className="grid grid-cols-3 gap-1">
+                                  {(
+                                    [
+                                      { id: "reel", label: "Reels" },
+                                      { id: "post", label: "Gönderi" },
+                                      { id: "story", label: "Story" },
+                                    ] as const
+                                  ).map((opt) => (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setMediaOptions((prev) => ({
+                                          ...prev,
+                                          facebookFormat: opt.id,
+                                        }))
+                                      }
+                                      className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-all ${
+                                        (mediaOptions.facebookFormat ||
+                                          "post") === opt.id
+                                          ? "border-[#14284B] bg-[#14284B] text-white"
+                                          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap gap-3 pt-1">
+                            {hasIgOrFb && (
+                              <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(mediaOptions.alsoShareStory)}
+                                  onChange={(e) =>
+                                    setMediaOptions((prev) => ({
+                                      ...prev,
+                                      alsoShareStory: e.target.checked,
+                                    }))
+                                  }
+                                  className="accent-[#14284B] w-3.5 h-3.5 rounded cursor-pointer"
+                                />
+                                <span>Ayrıca IG &amp; FB Story olarak da paylaş</span>
+                              </label>
+                            )}
+                            {hasYt && (
+                              <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={mediaOptions.youtubeShort !== false}
+                                  onChange={(e) =>
+                                    setMediaOptions((prev) => ({
+                                      ...prev,
+                                      youtubeShort: e.target.checked,
+                                    }))
+                                  }
+                                  className="accent-[#14284B] w-3.5 h-3.5 rounded cursor-pointer"
+                                />
+                                <span>YouTube Shorts olarak paylaş</span>
+                              </label>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(
+                              [
+                                { id: "post", label: "Sadece Gönderi" },
+                                { id: "both", label: "Gönderi + Story" },
+                                { id: "story", label: "Sadece Story" },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() =>
+                                  setMediaOptions((prev) => ({
+                                    ...prev,
+                                    instagramFormat:
+                                      opt.id === "story" ? "story" : "post",
+                                    facebookFormat:
+                                      opt.id === "story" ? "story" : "post",
+                                    alsoShareStory: opt.id === "both",
+                                  }))
+                                }
+                                className={`px-2.5 py-2 rounded-xl border text-[11px] font-medium cursor-pointer transition-all ${
+                                  photoMode === opt.id
+                                    ? "border-[#14284B] bg-[#14284B] text-white shadow-2xs"
+                                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                          {photoMode !== "post" && (
+                            <p className="text-[11px] text-slate-500">
+                              Onay / kayıt sırasında ilk görselden otomatik{" "}
+                              <strong>9:16 TARGET Story</strong> görseli üretilir
+                              ve Instagram / Facebook Story olarak da paylaşılır.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                             </div>
                           </div>
                           <button

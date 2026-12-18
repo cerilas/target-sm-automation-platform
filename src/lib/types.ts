@@ -61,6 +61,16 @@ export interface PlatformCropInfo {
   frameSubline?: string;
 }
 
+export type InstagramPostFormat = "post" | "reel" | "story";
+export type FacebookPostFormat = "post" | "reel" | "story";
+
+export interface PostMediaOptions {
+  instagramFormat?: InstagramPostFormat;
+  facebookFormat?: FacebookPostFormat;
+  alsoShareStory?: boolean;
+  youtubeShort?: boolean;
+}
+
 export interface UploadedPhoto {
   id: string;
   url: string;
@@ -68,10 +78,15 @@ export interface UploadedPhoto {
   originalName: string;
   mimeType: string;
   size: number;
+  mediaType?: "image" | "video";
+  bufferAssetId?: string;
+  durationSec?: number;
+  thumbnailUrl?: string;
   width?: number;
   height?: number;
   quality?: ImageQualityReport;
   platformCrops?: Record<string, PlatformCropInfo>;
+  storyCrop?: PlatformCropInfo;
 }
 
 export interface PlatformVariant {
@@ -113,6 +128,7 @@ export interface PostRecord {
   title: string;
   answers: PostAnswer[];
   photos: UploadedPhoto[];
+  mediaOptions?: PostMediaOptions | null;
   locationName: string;
   locationLat: string | null;
   locationLng: string | null;

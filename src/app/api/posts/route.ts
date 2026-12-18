@@ -6,6 +6,7 @@ import { posts } from "@/db/schema";
 import type {
   PlatformVariants,
   PostAnswer,
+  PostMediaOptions,
   PostStatus,
   SocialPlatform,
   UploadedPhoto,
@@ -73,12 +74,18 @@ export async function POST(request: Request) {
     const now = new Date();
     const id = crypto.randomUUID();
 
+    const mediaOptions: PostMediaOptions | null =
+      body.mediaOptions && typeof body.mediaOptions === "object"
+        ? (body.mediaOptions as PostMediaOptions)
+        : null;
+
     const record: typeof posts.$inferInsert = {
       id,
       postTypeId,
       title,
       answers,
       photos,
+      mediaOptions,
       locationName: String(body.locationName || "").trim(),
       locationLat: body.locationLat ? String(body.locationLat) : null,
       locationLng: body.locationLng ? String(body.locationLng) : null,

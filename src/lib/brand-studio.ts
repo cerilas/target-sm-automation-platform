@@ -945,6 +945,133 @@ export async function renderPosterBlob(
   });
 }
 
+export async function renderStoryCardFromPhoto(
+  photo: UploadedPhoto,
+  opts: {
+    headline: string;
+    subline?: string;
+  }
+): Promise<PlatformCropInfo> {
+  const width = 1080;
+  const height = 1920;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Story tuvali oluşturulamadı.");
+  }
+
+  const imgSrc =
+    photo.platformCrops?.instagram?.url ||
+    photo.platformCrops?.linkedin?.url ||
+    photo.url;
+  const img = await loadImageElement(imgSrc);
+  const nw = img.naturalWidth || img.width || 1080;
+  const nh = img.naturalHeight || img.height || 1080;
+  const ratio = nw / Math.max(1, nh);
+
+  // Full-bleed vertical image if already ~9:16
+  if (ratio <= 0.62) {
+    ctx.drawImage(img, 0, 0, width, height);
+  } else {
+    // Rich TARGET Navy backdrop + subtle blurred photo wash
+    const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+    bgGrad.addColorStop(0, "#0D1B35");
+    bgGrad.addColorStop(1, "#183361");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    ctx.filter = "blur(24px)";
+    const bgScale = Math.max(width / nw, height / nh);
+    const bw = nw * bgScale;
+    const bh = nh * bgScale;
+    ctx.drawImage(img, (width - bw) / 2, (height - bh) / 2, bw, bh);
+    ctx.restore();
+
+    await drawGaunWatermark(ctx, width, height, "white", 0.84, 0.84);
+    await drawTargetLogo(ctx, 72, 110, 62, "white", true);
+
+    // Centered crisp rounded photo card without cutting edges
+    const maxCardW = width - 112;
+    const maxCardH = 1040;
+    const fitScale = Math.min(maxCardW / nw, maxCardH / nh);
+    const drawW = Math.round(nw * fitScale);
+    const drawH = Math.round(nh * fitScale);
+    const drawX = Math.round((width - drawW) / 2);
+    const drawY = Math.round(310 + (maxCardH - drawH) / 2);
+
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = 40;
+    ctx.shadowOffsetY = 16;
+    drawRoundedRect(ctx, drawX, drawY, drawW, drawH, 28);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    drawRoundedRect(ctx, drawX, drawY, drawW, drawH, 28);
+    ctx.clip();
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    ctx.restore();
+
+    // Bottom corporate headline & location block
+    const fontStack =
+      '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const textX = 72;
+    const textMaxW = width - 144;
+    let cursorY = 1440;
+
+    ctx.fillStyle = "#E30613";
+    drawRoundedRect(ctx, textX, cursorY, 96, 8, 4);
+    ctx.fill();
+    cursorY += 56;
+
+    const headText =
+      opts.headline.trim() || "Gaziantep Üniversitesi TARGET TTO";
+    const headSize = 46;
+    ctx.font = `800 ${headSize}px ${fontStack}`;
+    ctx.fillStyle = "#FFFFFF";
+    for (const line of wrapLines(ctx, headText, textMaxW, 3)) {
+      ctx.fillText(line, textX, cursorY);
+      cursorY += 58;
+    }
+
+    const subText = (opts.subline || "").trim();
+    if (subText) {
+      cursorY += 10;
+      ctx.font = `500 28px ${fontStack}`;
+      ctx.fillStyle = "rgba(226, 232, 240, 0.9)";
+      ctx.fillText(subText, textX, cursorY);
+    }
+
+    ctx.font = `600 22px ${fontStack}`;
+    ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
+    ctx.fillText("Gaziantep Üniversitesi TARGET TTO", textX, height - 96);
+  }
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("Story görseli üretilemedi."))),
+      "image/jpeg",
+      0.92
+    );
+  });
+
+  const uploaded = await uploadBlobAsPhoto(blob, "target-story-9x16.jpg");
+  return {
+    url: uploaded.url,
+    filename: uploaded.filename,
+    width,
+    height,
+    ratioId: "9:16",
+    ratioLabel: "9:16 Story",
+  };
+}
+
 export async function generateBrandedPosterSet(params: {
   category: string;
   categoryIcon?: CategoryIconId;
@@ -1011,6 +1138,16 @@ export async function generateBrandedPosterSet(params: {
     cache.set(key, info);
   }
 
+  const storyBlob = await renderPosterBlob({
+    ...params,
+    width: 1080,
+    height: 1920,
+  });
+  const storyUploaded = await uploadBlobAsPhoto(
+    storyBlob,
+    "target-afis-story-1080x1920.jpg"
+  );
+
   return {
     ...baseUploaded,
     width: 1080,
@@ -1026,5 +1163,13 @@ export async function generateBrandedPosterSet(params: {
       issues: [],
     },
     platformCrops,
+    storyCrop: {
+      url: storyUploaded.url,
+      filename: storyUploaded.filename,
+      width: 1080,
+      height: 1920,
+      ratioId: "9:16",
+      ratioLabel: "9:16 Story Afiş",
+    },
   };
 }

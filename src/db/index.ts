@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS posts (
   title TEXT NOT NULL,
   answers JSONB NOT NULL,
   photos JSONB NOT NULL,
+  media_options JSONB,
   location_name TEXT NOT NULL DEFAULT '',
   location_lat TEXT,
   location_lng TEXT,
@@ -94,6 +95,8 @@ CREATE TABLE IF NOT EXISTS users (
   last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS media_options JSONB;
 `;
 
 async function seedDefaults(db: AppDatabase) {

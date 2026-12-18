@@ -25,6 +25,7 @@ import { PlatformVariantEditor } from "@/components/PlatformVariantEditor";
 import { LocationPicker } from "@/components/LocationPicker";
 import { CustomSelect } from "@/components/CustomSelect";
 import { ImageCropModal } from "@/components/ImageCropModal";
+import { renderStoryCardFromPhoto } from "@/lib/brand-studio";
 import { getPhotoThumbnailDisplay } from "@/lib/image-tools";
 import {
   getServiceMeta,
@@ -213,6 +214,7 @@ export function PostsBoard() {
       const payload = {
         title: activePost.title,
         photos: activePost.photos,
+        mediaOptions: activePost.mediaOptions ?? null,
         locationName: activePost.locationName,
         locationLat: activePost.locationLat,
         locationLng: activePost.locationLng,
@@ -340,8 +342,28 @@ export function PostsBoard() {
     setNotice(null);
 
     try {
+      let nextPhotos = activePost.photos;
+      const mOpts = activePost.mediaOptions;
+      const needsStoryCard =
+        Boolean(mOpts?.alsoShareStory) ||
+        mOpts?.instagramFormat === "story" ||
+        mOpts?.facebookFormat === "story";
+      const hasVideo = nextPhotos.some((p) => p.mediaType === "video");
+      const firstImage = nextPhotos.find((p) => p.mediaType !== "video");
+
+      if (needsStoryCard && !hasVideo && firstImage && !firstImage.storyCrop) {
+        const storyCrop = await renderStoryCardFromPhoto(firstImage, {
+          headline: activePost.title,
+          subline: activePost.locationName,
+        });
+        nextPhotos = nextPhotos.map((p) =>
+          p.id === firstImage.id ? { ...p, storyCrop } : p
+        );
+      }
+
       const saved = await handlePatchPost({
         status: "approved",
+        photos: nextPhotos,
         reviewerNote: revisionNote.trim() || null,
       });
       if (!saved) return;
@@ -744,21 +766,37 @@ export function PostsBoard() {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                         {activePost.photos.map((photo) => {
                           const q = photo.quality;
+                          const isVideo = photo.mediaType === "video";
                           const thumb = getPhotoThumbnailDisplay(photo);
                           return (
                             <div
                               key={photo.id}
                               className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex flex-col"
                             >
-                              <div className="relative aspect-4/3">
-                                <img
-                                  src={thumb.url}
-                                  alt={photo.originalName}
-                                  width={220}
-                                  height={165}
-                                  className="w-full h-full object-cover"
-                                />
-                                {thumb.hasBrandFrame ? (
+                              <div className="relative aspect-4/3 bg-slate-900">
+                                {isVideo ? (
+                                  <video
+                                    src={photo.url}
+                                    poster={photo.thumbnailUrl}
+                                    muted
+                                    playsInline
+                                    controls
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <img
+                                    src={thumb.url}
+                                    alt={photo.originalName}
+                                    width={220}
+                                    height={165}
+                                    className="w-full h-full object-cover"
+                                  />
+                                )}
+                                {isVideo ? (
+                                  <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#7D2AE8] text-white pointer-events-none">
+                                    Video{photo.durationSec ? ` · ${photo.durationSec}sn` : ""}
+                                  </span>
+                                ) : thumb.hasBrandFrame ? (
                                   <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#14284B] text-white">
                                     TARGET Çerçeveli
                                   </span>
@@ -788,14 +826,20 @@ export function PostsBoard() {
                                     ? `${photo.width}×${photo.height}`
                                     : photo.originalName}
                                 </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingPhoto({ photo })}
-                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#14284B] hover:underline shrink-0 cursor-pointer"
-                                >
-                                  <Crop className="w-3 h-3" aria-hidden="true" />
-                                  <span>Kırp / Ayarla</span>
-                                </button>
+                                {isVideo ? (
+                                  <span className="text-[10px] font-semibold text-violet-700 shrink-0">
+                                    Reels / Shorts
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingPhoto({ photo })}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#14284B] hover:underline shrink-0 cursor-pointer"
+                                  >
+                                    <Crop className="w-3 h-3" aria-hidden="true" />
+                                    <span>Kırp / Ayarla</span>
+                                  </button>
+                                )}
                               </div>
                             </div>
                           );
@@ -995,6 +1039,112 @@ export function PostsBoard() {
                   Yönetici Onay ve Revize İşlemleri
                 </h2>
 
+                {activePost.photos.length > 0 && (() => {
+                  const hasVideo = activePost.photos.some(
+                    (p) => p.mediaType === "video"
+                  );
+                  const mOpts = activePost.mediaOptions || {};
+                  const igFmt = mOpts.instagramFormat || (hasVideo ? "reel" : "post");
+                  const alsoStory = Boolean(mOpts.alsoShareStory);
+                  const photoMode: "post" | "both" | "story" =
+                    igFmt === "story" ? "story" : alsoStory ? "both" : "post";
+
+                  return (
+                    <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-3 space-y-2">
+                      <span className="block text-xs font-medium text-slate-700">
+                        {hasVideo
+                          ? "Video Yayın Formatı (IG / FB / Shorts)"
+                          : "Instagram & Facebook Yayın Formatı"}
+                      </span>
+                      {hasVideo ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {(
+                            [
+                              { id: "reel", label: "Reels (IG & FB)" },
+                              { id: "post", label: "Standart Video" },
+                              { id: "story", label: "Sadece Story" },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setActivePost({
+                                  ...activePost,
+                                  mediaOptions: {
+                                    ...mOpts,
+                                    instagramFormat: opt.id,
+                                    facebookFormat: opt.id,
+                                  },
+                                })
+                              }
+                              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                                igFmt === opt.id
+                                  ? "border-[#14284B] bg-[#14284B] text-white"
+                                  : "border-slate-200 bg-white text-slate-700"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                          <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 ml-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={alsoStory}
+                              onChange={(e) =>
+                                setActivePost({
+                                  ...activePost,
+                                  mediaOptions: {
+                                    ...mOpts,
+                                    alsoShareStory: e.target.checked,
+                                  },
+                                })
+                              }
+                              className="accent-[#14284B] w-3.5 h-3.5 rounded cursor-pointer"
+                            />
+                            <span>Story&apos;ye de ekle</span>
+                          </label>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {(
+                            [
+                              { id: "post", label: "Sadece Gönderi" },
+                              { id: "both", label: "Gönderi + Story" },
+                              { id: "story", label: "Sadece Story" },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setActivePost({
+                                  ...activePost,
+                                  mediaOptions: {
+                                    ...mOpts,
+                                    instagramFormat:
+                                      opt.id === "story" ? "story" : "post",
+                                    facebookFormat:
+                                      opt.id === "story" ? "story" : "post",
+                                    alsoShareStory: opt.id === "both",
+                                  },
+                                })
+                              }
+                              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                                photoMode === opt.id
+                                  ? "border-[#14284B] bg-[#14284B] text-white"
+                                  : "border-slate-200 bg-white text-slate-700"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 <div className="space-y-2">
                   <label
                     htmlFor={`${baseId}-revision-note`}
@@ -1186,6 +1336,43 @@ export function PostsBoard() {
                   </li>
                 );
               })}
+              {Boolean(activePost.mediaOptions?.alsoShareStory) &&
+                activePost.targetPlatforms.map((targetId) => {
+                  const ch = channels.find((c) => c.id === targetId);
+                  const svc = ch
+                    ? normalizeServiceKey(ch.service)
+                    : normalizeServiceKey(targetId);
+                  if (svc !== "instagram" && svc !== "facebook") return null;
+                  const meta = getServiceMeta(svc);
+                  const prevStory =
+                    activePost.publishResults?.[`${targetId}:story`];
+                  const storySent =
+                    prevStory?.status === "published" ||
+                    prevStory?.status === "queued" ||
+                    prevStory?.status === "drafted";
+                  return (
+                    <li
+                      key={`${targetId}-story`}
+                      className={`flex items-center justify-between gap-2 font-medium ${
+                        storySent ? "text-slate-400" : "text-slate-800"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${meta.badgeBg}`}
+                        >
+                          {meta.shortLabel}
+                        </span>
+                        <span className="truncate">
+                          {(ch ? ch.displayName : meta.label) + " (Story 9:16)"}
+                        </span>
+                      </span>
+                      <span className="text-slate-400 shrink-0">
+                        {storySent ? "Yayında (Atlanacak)" : "9:16 Story"}
+                      </span>
+                    </li>
+                  );
+                })}
             </ul>
 
             <div>
