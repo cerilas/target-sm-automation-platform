@@ -2,6 +2,7 @@ import { applyBrandFrameToCanvas } from "@/lib/brand-studio";
 import type {
   ImageQualityReport,
   PlatformCropInfo,
+  PostMediaOptions,
   UploadedPhoto,
 } from "@/lib/types";
 
@@ -544,6 +545,235 @@ export async function autoPreparePlatformCrops(
   }
 
   return crops;
+}
+
+export interface MediaComplianceWarning {
+  id: string;
+  severity: "error" | "warning";
+  title: string;
+  detail: string;
+  photoId?: string;
+}
+
+/**
+ * Evaluates uploaded images/videos dynamically against the active platforms
+ * and chosen publish formats (Reels, Shorts, Story 9:16, IG Carousel).
+ */
+export function getMediaComplianceWarnings(params: {
+  photos: UploadedPhoto[];
+  mediaOptions?: PostMediaOptions | null;
+  activeServices: string[];
+}): MediaComplianceWarning[] {
+  const { photos, mediaOptions, activeServices } = params;
+  if (photos.length === 0) return [];
+
+  const warnings: MediaComplianceWarning[] = [];
+  const videos = photos.filter((p) => p.mediaType === "video");
+  const images = photos.filter((p) => p.mediaType !== "video");
+  const hasVideo = videos.length > 0;
+
+  const hasIg = activeServices.includes("instagram");
+  const hasFb = activeServices.includes("facebook");
+  const hasYt = activeServices.includes("youtube");
+
+  const igFmt = mediaOptions?.instagramFormat || (hasVideo ? "reel" : "post");
+  const fbFmt = mediaOptions?.facebookFormat || "post";
+  const alsoStory = Boolean(mediaOptions?.alsoShareStory);
+  const ytShort = mediaOptions?.youtubeShort !== false;
+
+  const storyTargeted =
+    (hasIg && (igFmt === "story" || alsoStory)) ||
+    (hasFb && (fbFmt === "story" || alsoStory));
+  const reelsTargeted =
+    hasVideo && ((hasIg && igFmt === "reel") || (hasFb && fbFmt === "reel"));
+
+  if (hasVideo) {
+    const v = videos[0];
+    const vw = v.width || v.quality?.width;
+    const vh = v.height || v.quality?.height;
+    const ratio =
+      vw && vh ? Number((vw / Math.max(1, vh)).toFixed(2)) : v.quality?.aspectRatio;
+    const dur = v.durationSec || 0;
+
+    if (photos.length > 1) {
+      warnings.push({
+        id: "mixed-or-multi-video",
+        severity: "warning",
+        title: "Tek video sınırı",
+        detail:
+          "Video içeren paylaşımlarda Instagram, Facebook ve YouTube yalnızca ilk videoyu yayınlar. Ek fotoğraf veya ikinci videolar dahil edilmez.",
+      });
+    }
+
+    if (vw && vh && vw < 540 && vh < 540) {
+      warnings.push({
+        id: "video-low-res",
+        severity: "error",
+        title: "Video çözünürlüğü çok düşük",
+        detail: `Yüklenen video ${vw}×${vh} px. Kurumsal netlik için en az 720p (tercihen 1080×1920) video yüklemeniz önerilir.`,
+        photoId: v.id,
+      });
+    }
+
+    if (v.size > 90 * 1024 * 1024) {
+      warnings.push({
+        id: "video-size-high",
+        severity: "warning",
+        title: "Video dosya boyutu yüksek",
+        detail: `Dosya ${(v.size / (1024 * 1024)).toFixed(1)} MB boyutunda; 100 MB sınırına çok yakın olduğu için sıkıştırma önerilir.`,
+        photoId: v.id,
+      });
+    }
+
+    if (storyTargeted) {
+      if (ratio !== undefined && ratio > 0.65) {
+        warnings.push({
+          id: "video-story-ratio",
+          severity: "warning",
+          title: "Video Story (9:16) boyutuna tam uymuyor",
+          detail: `Story için tam dikey 9:16 (1080×1920) video gerekir. Bu video (${vw ?? "?"}×${vh ?? "?"}, oran ${ratio}) Story'de yanlardan kırpılabilir veya üst/alt boşluk kalabilir.`,
+          photoId: v.id,
+        });
+      }
+      if (dur > 60) {
+        warnings.push({
+          id: "video-story-duration",
+          severity: "error",
+          title: "Story video süresi 60 saniyeyi aşıyor",
+          detail: `Instagram ve Facebook Story videoları en fazla 60 saniye olabilir (bu video ${dur} sn). Yayın sırasında hata almamak için 60 sn altına kısaltın veya sadece Reels seçin.`,
+          photoId: v.id,
+        });
+      }
+    }
+
+    if (reelsTargeted) {
+      if (ratio !== undefined && ratio >= 1.05) {
+        warnings.push({
+          id: "video-reels-landscape",
+          severity: "warning",
+          title: "Reels için dikey (9:16) video önerilir",
+          detail: `Yüklenen video yatay formatta (${vw ?? "?"}×${vh ?? "?"}). Instagram/Facebook Reels'te yatay videolar küçülür; 9:16 dikey video daha iyi görünür.`,
+          photoId: v.id,
+        });
+      } else if (ratio !== undefined && ratio > 0.68) {
+        warnings.push({
+          id: "video-reels-square",
+          severity: "warning",
+          title: "Reels için 9:16 dikey oran idealdir",
+          detail: `Video ${vw ?? "?"}×${vh ?? "?"} (${ratio}) oranında; Reels tam ekran görünümü için 9:16 (1080×1920) önerilir.`,
+          photoId: v.id,
+        });
+      }
+      if (hasFb && fbFmt === "reel" && dur > 90) {
+        warnings.push({
+          id: "video-fb-reels-duration",
+          severity: "warning",
+          title: "Facebook Reels 90 saniye sınırı",
+          detail: `Video süresi ${dur} sn; Facebook Reels 90 sn üzeri videoları reddedebilir. Facebook formatını 'Gönderi' yapmanız önerilir.`,
+          photoId: v.id,
+        });
+      }
+      if (dur > 0 && dur < 3) {
+        warnings.push({
+          id: "video-reels-short",
+          severity: "warning",
+          title: "Video süresi çok kısa",
+          detail: `Video ${dur} sn uzunluğunda; Instagram Reels için en az 3 saniye önerilir.`,
+          photoId: v.id,
+        });
+      }
+    }
+
+    if (hasYt && ytShort) {
+      if (ratio !== undefined && ratio > 1.0) {
+        warnings.push({
+          id: "video-yt-shorts-ratio",
+          severity: "warning",
+          title: "YouTube Shorts dikey/kare oran ister",
+          detail:
+            "Yüklenen video yatay; YouTube bunu Shorts yerine normal video olarak işleyebilir. İsterseniz 'YouTube Shorts' seçeneğini kapatabilirsiniz.",
+          photoId: v.id,
+        });
+      }
+      if (dur > 60) {
+        warnings.push({
+          id: "video-yt-shorts-duration",
+          severity: "warning",
+          title: "YouTube Shorts süre uyarısı",
+          detail: `Video ${dur} sn; YouTube Shorts için 60 saniye altı (tercihen dikey 9:16) format önerilir.`,
+          photoId: v.id,
+        });
+      }
+    }
+  } else {
+    // Photo-only checks
+    if (hasYt) {
+      warnings.push({
+        id: "yt-needs-video",
+        severity: "error",
+        title: "YouTube kanalı video gerektirir",
+        detail:
+          "YouTube seçili ancak yalnızca fotoğraf yüklendi. YouTube paylaşımı için video eklemeli veya YouTube kanalının işaretini kaldırmalısınız.",
+      });
+    }
+
+    if (hasIg && igFmt === "post") {
+      if (images.length > 10) {
+        warnings.push({
+          id: "ig-carousel-limit",
+          severity: "error",
+          title: "Instagram en fazla 10 görsel destekler",
+          detail: `${images.length} fotoğraf yüklü; Instagram çoklu gönderilerde en fazla 10 fotoğraf kabul eder.`,
+        });
+      }
+
+      if (images.length > 1) {
+        const igRatios = images
+          .map((img) => {
+            const c = img.platformCrops?.instagram;
+            if (c?.width && c?.height) return c.width / c.height;
+            if (img.width && img.height) return img.width / img.height;
+            return img.quality?.aspectRatio;
+          })
+          .filter((r): r is number => typeof r === "number" && Number.isFinite(r));
+
+        if (igRatios.length > 1) {
+          const spread = Math.max(...igRatios) - Math.min(...igRatios);
+          if (spread > 0.08) {
+            warnings.push({
+              id: "ig-carousel-ratio-mismatch",
+              severity: "warning",
+              title: "Çoklu Instagram görsellerinde oran farkı var",
+              detail:
+                "Instagram çoklu gönderilerde tüm fotoğrafları ilk karenin oranına göre kırpar. 'Kırp / Ayarla' ile hepsini aynı orana (örn. 1:1 Kare veya 4:5) getirmeniz önerilir.",
+            });
+          }
+        }
+      }
+
+      for (const img of images) {
+        const c = img.platformCrops?.instagram;
+        const r =
+          c?.width && c?.height
+            ? c.width / c.height
+            : img.width && img.height
+              ? img.width / img.height
+              : img.quality?.aspectRatio;
+        if (r !== undefined && (r < 0.78 || r > 1.92)) {
+          warnings.push({
+            id: `ig-ratio-${img.id}`,
+            severity: "warning",
+            title: `${img.originalName}: Instagram oran sınırı dışında`,
+            detail:
+              "Instagram akışı 4:5 (0.80) ile 1.91:1 aralığını destekler. 'Kırp / Ayarla' ile Instagram oranına uyarlayın.",
+            photoId: img.id,
+          });
+        }
+      }
+    }
+  }
+
+  return warnings;
 }
 
 export function getPhotoThumbnailDisplay(photo: UploadedPhoto): {

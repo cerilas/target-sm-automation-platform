@@ -26,7 +26,10 @@ import { LocationPicker } from "@/components/LocationPicker";
 import { CustomSelect } from "@/components/CustomSelect";
 import { ImageCropModal } from "@/components/ImageCropModal";
 import { renderStoryCardFromPhoto } from "@/lib/brand-studio";
-import { getPhotoThumbnailDisplay } from "@/lib/image-tools";
+import {
+  getMediaComplianceWarnings,
+  getPhotoThumbnailDisplay,
+} from "@/lib/image-tools";
 import {
   getServiceMeta,
   normalizeServiceKey,
@@ -848,6 +851,7 @@ export function PostsBoard() {
 
                       {activePost.photos.some(
                         (p) =>
+                          p.mediaType !== "video" &&
                           p.quality &&
                           (p.quality.status === "poor" ||
                             p.quality.status === "warning")
@@ -856,6 +860,7 @@ export function PostsBoard() {
                           {activePost.photos
                             .filter(
                               (p) =>
+                                p.mediaType !== "video" &&
                                 p.quality &&
                                 (p.quality.status === "poor" ||
                                   p.quality.status === "warning")
@@ -1030,6 +1035,52 @@ export function PostsBoard() {
                       }
                     )}
                   </ul>
+
+            {(() => {
+              const targetServices = Array.from(
+                new Set(
+                  activePost.targetPlatforms.map((tid) => {
+                    const ch = channels.find((c) => c.id === tid);
+                    return ch
+                      ? normalizeServiceKey(ch.service)
+                      : normalizeServiceKey(tid);
+                  })
+                )
+              );
+              const dialogWarnings = getMediaComplianceWarnings({
+                photos: activePost.photos,
+                mediaOptions: activePost.mediaOptions,
+                activeServices: targetServices,
+              });
+              if (dialogWarnings.length === 0) return null;
+              return (
+                <div className="space-y-1.5">
+                  {dialogWarnings.map((w) => (
+                    <div
+                      key={`dlg-${w.id}`}
+                      className={`rounded-xl border px-3 py-2 text-[11px] flex items-start gap-2 ${
+                        w.severity === "error"
+                          ? "border-red-200 bg-red-50 text-red-900"
+                          : "border-amber-200 bg-amber-50 text-amber-900"
+                      }`}
+                    >
+                      <AlertCircle
+                        className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                          w.severity === "error"
+                            ? "text-red-600"
+                            : "text-amber-600"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <p className="font-semibold">{w.title}</p>
+                        <p className="opacity-90">{w.detail}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
                 </div>
               )}
 
@@ -1141,6 +1192,51 @@ export function PostsBoard() {
                           ))}
                         </div>
                       )}
+                      {(() => {
+                        const targetServices = Array.from(
+                          new Set(
+                            activePost.targetPlatforms.map((tid) => {
+                              const ch = channels.find((c) => c.id === tid);
+                              return ch
+                                ? normalizeServiceKey(ch.service)
+                                : normalizeServiceKey(tid);
+                            })
+                          )
+                        );
+                        const compliance = getMediaComplianceWarnings({
+                          photos: activePost.photos,
+                          mediaOptions: activePost.mediaOptions,
+                          activeServices: targetServices,
+                        });
+                        if (compliance.length === 0) return null;
+                        return (
+                          <div className="space-y-1.5 pt-1">
+                            {compliance.map((w) => (
+                              <div
+                                key={w.id}
+                                className={`rounded-lg border px-3 py-2 text-[11px] flex items-start gap-2 ${
+                                  w.severity === "error"
+                                    ? "border-red-200 bg-red-50 text-red-900"
+                                    : "border-amber-200 bg-amber-50 text-amber-900"
+                                }`}
+                              >
+                                <AlertCircle
+                                  className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                                    w.severity === "error"
+                                      ? "text-red-600"
+                                      : "text-amber-600"
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                                <div>
+                                  <p className="font-semibold">{w.title}</p>
+                                  <p className="opacity-90">{w.detail}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   );
                 })()}
@@ -1374,6 +1470,52 @@ export function PostsBoard() {
                   );
                 })}
             </ul>
+
+            {(() => {
+              const targetServices = Array.from(
+                new Set(
+                  activePost.targetPlatforms.map((tid) => {
+                    const ch = channels.find((c) => c.id === tid);
+                    return ch
+                      ? normalizeServiceKey(ch.service)
+                      : normalizeServiceKey(tid);
+                  })
+                )
+              );
+              const dialogWarnings = getMediaComplianceWarnings({
+                photos: activePost.photos,
+                mediaOptions: activePost.mediaOptions,
+                activeServices: targetServices,
+              });
+              if (dialogWarnings.length === 0) return null;
+              return (
+                <div className="space-y-1.5">
+                  {dialogWarnings.map((w) => (
+                    <div
+                      key={`dlg-${w.id}`}
+                      className={`rounded-xl border px-3 py-2 text-[11px] flex items-start gap-2 ${
+                        w.severity === "error"
+                          ? "border-red-200 bg-red-50 text-red-900"
+                          : "border-amber-200 bg-amber-50 text-amber-900"
+                      }`}
+                    >
+                      <AlertCircle
+                        className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                          w.severity === "error"
+                            ? "text-red-600"
+                            : "text-amber-600"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <p className="font-semibold">{w.title}</p>
+                        <p className="opacity-90">{w.detail}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
 
             <div>
               <label
