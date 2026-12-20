@@ -18,6 +18,7 @@ import {
   Loader2,
   Mail,
   Monitor,
+  Paperclip,
   Plus,
   RefreshCw,
   Save,
@@ -37,6 +38,7 @@ import {
 import { renderCorporateEmailHtml } from "@/lib/mail-template";
 import {
   DEFAULT_MAIL_SEGMENTS,
+  type MailAttachmentRecord,
   type MailCampaignRecord,
   type MailCampaignStatus,
   type MailContactRecord,
@@ -97,6 +99,19 @@ const CAMPAIGN_STATUS_META: Record<
 };
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MAX_TOTAL_ATTACHMENTS_BYTES = 20 * 1024 * 1024; // 20 MB safe cap for 25 MB corporate SMTP MIME limit
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function getFileExtBadge(name: string): string {
+  const parts = name.split(".");
+  if (parts.length < 2) return "DOSYA";
+  return parts[parts.length - 1].slice(0, 5).toUpperCase();
+}
 
 function handleDialogBackdropClick(
   event: React.MouseEvent<HTMLDialogElement>,
@@ -169,6 +184,9 @@ Detaylı bilgi ve başvuru rehberi için aşağıdaki bağlantıyı inceleyebili
   const [footerNote, setFooterNote] = useState(
     "GAÜN TARGET Teknoloji Transfer Ofisi Kurumsal İletişim Birimi"
   );
+  const [attachments, setAttachments] = useState<MailAttachmentRecord[]>([]);
+  const [uploadingAttachments, setUploadingAttachments] = useState(false);
+  const [dragOverAttachments, setDragOverAttachments] = useState(false);
 
   // Recipient Targeting State
   const [selectionMode, setSelectionMode] =
@@ -511,6 +529,7 @@ Detaylı bilgi ve başvuru rehberi için aşağıdaki bağlantıyı inceleyebili
     setTargetTags(cmp.targetTags);
     setTargetContactIds(cmp.targetContactIds);
     setExtraEmailsInput(cmp.extraEmails.join(", "));
+    setAttachments(Array.isArray(cmp.attachments) ? cmp.attachments : []);
     setActiveTab("compose");
     setNotice({
       type: "success",
@@ -530,7 +549,61 @@ Detaylı bilgi ve başvuru rehberi için aşağıdaki bağlantıyı inceleyebili
     setBody("Sayın {{ad}},\n\n");
     setCtaLabel("");
     setCtaUrl("");
+    setAttachments([]);
     setNotice(null);
+  };
+
+  const totalAttachmentBytes = useMemo(
+    () => attachments.reduce((sum, item) => sum + (item.size || 0), 0),
+    [attachments]
+  );
+
+  const uploadAttachmentFiles = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
+    const incomingBytes = files.reduce((sum, f) => sum + f.size, 0);
+    if (totalAttachmentBytes + incomingBytes > MAX_TOTAL_ATTACHMENTS_BYTES) {
+      setNotice({
+        type: "error",
+        text: "Kurumsal e-posta sunucularının iletim sınırı nedeniyle toplam ek dosya boyutu 20 MB'ı aşmamalıdır.",
+      });
+      return;
+    }
+
+    setUploadingAttachments(true);
+    setNotice(null);
+    try {
+      const formData = new FormData();
+      for (const f of files) {
+        formData.append("files", f);
+      }
+
+      const res = await fetch("/api/mail/attachments", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Ek dosya yüklenemedi.");
+      }
+
+      if (Array.isArray(data.attachments)) {
+        setAttachments((prev) => [...prev, ...data.attachments]);
+      }
+    } catch (err) {
+      setNotice({
+        type: "error",
+        text:
+          err instanceof Error ? err.message : "Ek dosya yükleme hatası.",
+      });
+    } finally {
+      setUploadingAttachments(false);
+    }
+  };
+
+  const removeAttachment = (attId: string) => {
+    setAttachments((prev) => prev.filter((item) => item.id !== attId));
   };
 
   const handleGenerateDraftText = async () => {
@@ -609,6 +682,7 @@ Detaylı bilgi ve başvuru rehberi için aşağıdaki bağlantıyı inceleyebili
         targetTags,
         targetContactIds,
         extraEmails: parsedExtraEmails,
+        attachments,
       };
 
       const url = editingCampaignId
@@ -1882,6 +1956,123 @@ Detaylı bilgi ve başvuru rehberi için aşağıdaki bağlantıyı inceleyebili
                   />
                 </div>
               </div>
+
+              {/* File Attachments (PDF, Word, Excel, Presentation, Images) */}
+              <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Paperclip
+                      className="w-3.5 h-3.5 text-[#14284B]"
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs font-medium text-slate-700">
+                      Ek Dosyalar (Opsiyonel — PDF, Word, Excel, Sunum, Görsel)
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-400">
+                    {attachments.length > 0
+                      ? `${attachments.length} dosya · ${formatFileSize(totalAttachmentBytes)} / 20 MB`
+                      : "Maks. 20 MB toplam boyut"}
+                  </span>
+                </div>
+
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOverAttachments(true);
+                  }}
+                  onDragLeave={() => setDragOverAttachments(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOverAttachments(false);
+                    if (e.dataTransfer.files?.length) {
+                      uploadAttachmentFiles(e.dataTransfer.files);
+                    }
+                  }}
+                  className={`rounded-xl border border-dashed p-3.5 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    dragOverAttachments
+                      ? "border-[#14284B] bg-[#14284B]/[0.04]"
+                      : "border-slate-200 bg-slate-50/60"
+                  }`}
+                >
+                  <p className="text-xs text-slate-500">
+                    Çağrı rehberi, afiş, başvuru formu veya sunum dosyalarını
+                    buraya sürükleyin ya da bilgisayarınızdan seçin.
+                  </p>
+
+                  <label
+                    className={`inline-flex items-center justify-center gap-1.5 min-h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-[#14284B] shrink-0 cursor-pointer ${
+                      uploadingAttachments
+                        ? "opacity-60 pointer-events-none"
+                        : ""
+                    }`}
+                  >
+                    {uploadingAttachments ? (
+                      <Loader2
+                        className="w-3.5 h-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Paperclip className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {uploadingAttachments ? "Yükleniyor…" : "Dosya Ekle"}
+                    </span>
+                    <input
+                      type="file"
+                      multiple
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip,.ics,.jpg,.jpeg,.png,.webp"
+                      disabled={uploadingAttachments}
+                      onChange={(e) => {
+                        if (e.target.files?.length) {
+                          uploadAttachmentFiles(e.target.files);
+                        }
+                        e.target.value = "";
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+
+                {attachments.length > 0 && (
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {attachments.map((att) => (
+                      <li
+                        key={att.id}
+                        className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="inline-flex items-center justify-center px-2 py-1 rounded-lg bg-[#14284B]/8 text-[#14284B] text-[10px] font-bold tracking-wide shrink-0">
+                            {getFileExtBadge(att.originalName)}
+                          </span>
+                          <div className="min-w-0">
+                            <a
+                              href={att.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block text-xs font-medium text-slate-900 hover:text-[#14284B] hover:underline truncate"
+                            >
+                              {att.originalName}
+                            </a>
+                            <p className="text-[11px] text-slate-400">
+                              {formatFileSize(att.size)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => removeAttachment(att.id)}
+                          aria-label={`${att.originalName} ekini kaldır`}
+                          className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 shrink-0 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </section>
           </div>
 
@@ -1943,6 +2134,18 @@ Detaylı bilgi ve başvuru rehberi için aşağıdaki bağlantıyı inceleyebili
                 {preheader && (
                   <p className="text-[11px] text-slate-500 truncate">
                     {preheader}
+                  </p>
+                )}
+                {attachments.length > 0 && (
+                  <p className="text-[11px] text-[#14284B] font-medium truncate pt-0.5 flex items-center gap-1">
+                    <Paperclip
+                      className="w-3 h-3 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">
+                      {attachments.length} ek:{" "}
+                      {attachments.map((a) => a.originalName).join(", ")}
+                    </span>
                   </p>
                 )}
               </div>
@@ -2136,6 +2339,12 @@ Detaylı bilgi ve başvuru rehberi için aşağıdaki bağlantıyı inceleyebili
                         {cmp.targetTags.length > 0 && (
                           <span className="text-[11px] text-slate-500">
                             · Gruplar: {cmp.targetTags.join(", ")}
+                          </span>
+                        )}
+                        {cmp.attachments?.length > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#14284B]">
+                            · <Paperclip className="w-3 h-3" aria-hidden="true" />
+                            <span>{cmp.attachments.length} Ek</span>
                           </span>
                         )}
                       </div>
@@ -3069,6 +3278,13 @@ Detaylı bilgi ve başvuru rehberi için aşağıdaki bağlantıyı inceleyebili
                   ? `Gruplar (${targetTags.join(", ") || "Ek liste"})`
                   : `Manuel Seçim (${resolvedRecipients.length} kişi)`}
             </p>
+            {attachments.length > 0 && (
+              <p>
+                <strong>Ek Dosyalar ({attachments.length}):</strong>{" "}
+                {attachments.map((a) => a.originalName).join(", ")} (
+                {formatFileSize(totalAttachmentBytes)})
+              </p>
+            )}
           </div>
         </div>
 

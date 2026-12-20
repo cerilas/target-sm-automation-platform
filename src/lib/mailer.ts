@@ -1,7 +1,10 @@
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import { getDb } from "@/db";
-import { appSettings } from "@/db/schema";
+import { appSettings, uploadedMedia } from "@/db/schema";
 import { maskSecret } from "@/lib/settings";
 import {
   applyMergeTags,
@@ -10,6 +13,7 @@ import {
   type EmailRenderInput,
 } from "@/lib/mail-template";
 import type {
+  MailAttachmentRecord,
   MailRecipientLog,
   SmtpPresetId,
   SmtpPublicStatus,
@@ -364,11 +368,67 @@ function formatAddress(name: string, email: string): string {
   return cleanName ? `"${cleanName}" <${email}>` : email;
 }
 
+async function resolveNodemailerAttachments(
+  attachments?: MailAttachmentRecord[]
+): Promise<
+  Array<{
+    filename: string;
+    content: Buffer;
+    contentType?: string;
+  }>
+> {
+  if (!Array.isArray(attachments) || attachments.length === 0) {
+    return [];
+  }
+
+  const uploadsDir = path.join(process.cwd(), "uploads");
+  const resolved: Array<{
+    filename: string;
+    content: Buffer;
+    contentType?: string;
+  }> = [];
+
+  for (const att of attachments) {
+    const safeFilename = path.basename(att.filename || "");
+    if (!safeFilename) continue;
+
+    let fileBuffer: Buffer | null = null;
+    try {
+      fileBuffer = await fs.readFile(path.join(uploadsDir, safeFilename));
+    } catch {
+      try {
+        const db = await getDb();
+        const [row] = await db
+          .select()
+          .from(uploadedMedia)
+          .where(eq(uploadedMedia.filename, safeFilename))
+          .limit(1);
+        if (row) {
+          fileBuffer = Buffer.from(row.base64Data, "base64");
+        }
+      } catch {
+        fileBuffer = null;
+      }
+    }
+
+    if (fileBuffer) {
+      resolved.push({
+        filename: att.originalName || safeFilename,
+        content: fileBuffer,
+        ...(att.mimeType ? { contentType: att.mimeType } : {}),
+      });
+    }
+  }
+
+  return resolved;
+}
+
 export async function sendTestCorporateEmail(params: {
   toEmail: string;
   appOrigin: string;
   smtpOverrides?: Parameters<typeof getEffectiveSmtpConfig>[0];
   emailContent?: Partial<EmailRenderInput>;
+  attachments?: MailAttachmentRecord[];
 }): Promise<{ messageId: string; toEmail: string }> {
   const toEmail = params.toEmail.trim().toLowerCase();
   if (!toEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail)) {
@@ -417,6 +477,9 @@ Artık alıcı gruplarınızı seçerek kurumsal duyuru, etkinlik daveti ve bül
     },
   };
 
+  const mailAttachments = await resolveNodemailerAttachments(
+    params.attachments
+  );
   const transporter = createSmtpTransporter(config);
   try {
     const info = await transporter.sendMail({
@@ -426,6 +489,7 @@ Artık alıcı gruplarınızı seçerek kurumsal duyuru, etkinlik daveti ve bül
       subject: applyMergeTags(renderData.subject, renderData.recipient),
       html: renderCorporateEmailHtml(renderData),
       text: renderPlainTextEmail(renderData),
+      ...(mailAttachments.length > 0 ? { attachments: mailAttachments } : {}),
     });
     return { messageId: info.messageId || "ok", toEmail };
   } catch (err) {
@@ -446,6 +510,7 @@ export interface BulkRecipientTarget {
 export async function sendBulkCampaignEmails(params: {
   recipients: BulkRecipientTarget[];
   campaign: Omit<EmailRenderInput, "recipient" | "unsubscribeUrl">;
+  attachments?: MailAttachmentRecord[];
   appOrigin: string;
 }): Promise<{
   logs: MailRecipientLog[];
@@ -494,6 +559,11 @@ export async function sendBulkCampaignEmails(params: {
     throw new Error(translateSmtpError(err, config));
   }
 
+  // Load attachment buffers once into memory before pooled recipient delivery
+  const mailAttachments = await resolveNodemailerAttachments(
+    params.attachments
+  );
+
   try {
     for (const recipient of params.recipients) {
       const cleanEmail = recipient.email.trim().toLowerCase();
@@ -530,6 +600,9 @@ export async function sendBulkCampaignEmails(params: {
             "List-Unsubscribe": `<${unsubUrl}>`,
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
           },
+          ...(mailAttachments.length > 0
+            ? { attachments: mailAttachments }
+            : {}),
         });
 
         sentCount += 1;

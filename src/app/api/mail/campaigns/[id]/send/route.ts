@@ -57,6 +57,9 @@ export async function POST(
           ctaUrl: campaign.ctaUrl,
           footerNote: campaign.footerNote,
         },
+        attachments: Array.isArray(campaign.attachments)
+          ? campaign.attachments
+          : [],
       });
       return Response.json({
         ok: true,
@@ -183,6 +186,9 @@ export async function POST(
     const result = await sendBulkCampaignEmails({
       recipients,
       appOrigin,
+      attachments: Array.isArray(campaign.attachments)
+        ? campaign.attachments
+        : [],
       campaign: {
         subject: campaign.subject,
         preheader: campaign.preheader,

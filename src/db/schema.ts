@@ -7,6 +7,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 import type {
+  MailAttachmentRecord,
   MailCampaignStatus,
   MailDesignTheme,
   MailRecipientLog,
@@ -170,6 +171,10 @@ export const mailCampaigns = pgTable("mail_campaigns", {
     .notNull()
     .default([]),
   extraEmails: jsonb("extra_emails").$type<string[]>().notNull().default([]),
+  attachments: jsonb("attachments")
+    .$type<MailAttachmentRecord[]>()
+    .notNull()
+    .default([]),
   status: text("status")
     .$type<MailCampaignStatus>()
     .notNull()

@@ -433,6 +433,15 @@ export interface MailRecipientLog {
   sentAt: string;
 }
 
+export interface MailAttachmentRecord {
+  id: string;
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  size: number;
+  url: string;
+}
+
 export interface MailCampaignRecord {
   id: string;
   name: string;
@@ -449,6 +458,7 @@ export interface MailCampaignRecord {
   targetTags: string[];
   targetContactIds: string[];
   extraEmails: string[];
+  attachments: MailAttachmentRecord[];
   status: MailCampaignStatus;
   totalRecipients: number;
   sentCount: number;

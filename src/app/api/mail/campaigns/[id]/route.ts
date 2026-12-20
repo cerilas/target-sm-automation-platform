@@ -2,7 +2,11 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { mailCampaigns } from "@/db/schema";
 import { serializeCampaign } from "../route";
-import type { MailDesignTheme, MailSelectionMode } from "@/lib/types";
+import type {
+  MailAttachmentRecord,
+  MailDesignTheme,
+  MailSelectionMode,
+} from "@/lib/types";
 
 function normalizeTheme(raw: unknown): MailDesignTheme {
   if (raw === "navy_header" || raw === "minimal" || raw === "editorial") {
@@ -76,6 +80,11 @@ export async function PATCH(
       updates.extraEmails = body.extraEmails
         .map((e: unknown) => String(e || "").trim().toLowerCase())
         .filter(Boolean);
+    }
+    if (Array.isArray(body.attachments)) {
+      updates.attachments = (
+        body.attachments as MailAttachmentRecord[]
+      ).filter((a) => a && typeof a.filename === "string");
     }
 
     const [updated] = await db

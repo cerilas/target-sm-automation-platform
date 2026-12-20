@@ -4,6 +4,7 @@ import { desc } from "drizzle-orm";
 import { getDb } from "@/db";
 import { mailCampaigns } from "@/db/schema";
 import type {
+  MailAttachmentRecord,
   MailCampaignRecord,
   MailDesignTheme,
   MailSelectionMode,
@@ -44,6 +45,7 @@ export function serializeCampaign(
       ? row.targetContactIds
       : [],
     extraEmails: Array.isArray(row.extraEmails) ? row.extraEmails : [],
+    attachments: Array.isArray(row.attachments) ? row.attachments : [],
     status: row.status,
     totalRecipients: row.totalRecipients,
     sentCount: row.sentCount,
@@ -103,6 +105,11 @@ export async function POST(request: Request) {
           ? body.extraEmails
               .map((e: unknown) => String(e || "").trim().toLowerCase())
               .filter(Boolean)
+          : [],
+        attachments: Array.isArray(body.attachments)
+          ? (body.attachments as MailAttachmentRecord[]).filter(
+              (a) => a && typeof a.filename === "string"
+            )
           : [],
         status: "draft",
         totalRecipients: 0,

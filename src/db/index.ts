@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS mail_campaigns (
   target_tags JSONB NOT NULL DEFAULT '[]'::jsonb,
   target_contact_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
   extra_emails JSONB NOT NULL DEFAULT '[]'::jsonb,
+  attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
   status TEXT NOT NULL DEFAULT 'draft',
   total_recipients INTEGER NOT NULL DEFAULT 0,
   sent_count INTEGER NOT NULL DEFAULT 0,
@@ -155,6 +156,8 @@ CREATE TABLE IF NOT EXISTS mail_campaigns (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE mail_campaigns ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL DEFAULT '[]'::jsonb;
 `;
 
 async function seedDefaults(db: AppDatabase) {
