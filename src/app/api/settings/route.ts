@@ -75,6 +75,50 @@ export async function PUT(request: Request) {
       );
     }
 
+    if (
+      typeof body.smtpPreset === "string" &&
+      ["google_workspace", "microsoft_365", "custom_smtp"].includes(
+        body.smtpPreset
+      )
+    ) {
+      await upsertSetting("smtp_preset", body.smtpPreset);
+    }
+
+    if (typeof body.smtpHost === "string") {
+      await upsertSetting("smtp_host", body.smtpHost.trim());
+    }
+
+    if (body.smtpPort !== undefined) {
+      const portNum = Number(body.smtpPort);
+      if (Number.isFinite(portNum) && portNum > 0 && portNum <= 65535) {
+        await upsertSetting("smtp_port", String(portNum));
+      }
+    }
+
+    if (typeof body.smtpSecure === "boolean") {
+      await upsertSetting("smtp_secure", body.smtpSecure ? "true" : "false");
+    }
+
+    if (typeof body.smtpUser === "string") {
+      await upsertSetting("smtp_user", body.smtpUser.trim());
+    }
+
+    if (typeof body.smtpPass === "string" && body.smtpPass.trim().length > 0) {
+      await upsertSetting("smtp_pass", body.smtpPass.trim());
+    }
+
+    if (typeof body.smtpFromName === "string") {
+      await upsertSetting("smtp_from_name", body.smtpFromName.trim());
+    }
+
+    if (typeof body.smtpFromEmail === "string") {
+      await upsertSetting("smtp_from_email", body.smtpFromEmail.trim());
+    }
+
+    if (typeof body.smtpReplyTo === "string") {
+      await upsertSetting("smtp_reply_to", body.smtpReplyTo.trim());
+    }
+
     const payload = await getPublicSettingsPayload(
       resolveCanvaAppOrigin(request)
     );

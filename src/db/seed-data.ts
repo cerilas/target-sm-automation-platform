@@ -1,4 +1,8 @@
-import type { PostTypeItem, SocialPlatform } from "@/lib/types";
+import type {
+  MailDesignTheme,
+  PostTypeItem,
+  SocialPlatform,
+} from "@/lib/types";
 
 export const DEFAULT_POST_TYPES: PostTypeItem[] = [
   {
@@ -214,3 +218,116 @@ export const DEFAULT_SOCIAL_ACCOUNTS: Array<{
 
 export const DEFAULT_ORG_PROFILE =
   "Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi (TARGET TTO); üniversite-sanayi iş birliği, Ar-Ge ve inovasyon projeleri, fikri ve sınai mülkiyet hakları (patent), akademisyen ve öğrenci girişimciliği alanlarında faaliyet gösteren kurumsal teknoloji transfer merkezidir. Paylaşımlarda güven veren, çağdaş, yalın ve resmi-kurumsal Türkçe kullanılır.";
+
+export const DEFAULT_MAIL_TEMPLATES: Array<{
+  id: string;
+  name: string;
+  category: string;
+  subject: string;
+  preheader: string;
+  theme: MailDesignTheme;
+  eyebrow: string;
+  heading: string;
+  body: string;
+  ctaLabel: string;
+  ctaUrl: string;
+  footerNote: string;
+  isBuiltin: boolean;
+}> = [
+  {
+    id: "tpl_proje_cagrisi",
+    name: "Proje & Destek Çağrısı Duyurusu",
+    category: "duyuru",
+    subject: "Yeni Proje ve Destek Çağrısı Bilgilendirmesi — GAÜN TARGET TTO",
+    preheader: "Ulusal ve uluslararası fon programlarına başvuru süreci başladı.",
+    theme: "navy_header",
+    eyebrow: "PROJE & FON ÇAĞRISI",
+    heading: "Yeni Dönem Ar-Ge ve Girişimcilik Destek Çağrısı Açıldı",
+    body: `Sayın {{ad}},
+
+Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi olarak araştırmacılarımızın, girişimcilerimizin ve sanayi paydaşlarımızın nitelikli fon kaynaklarına erişimini desteklemeye devam ediyoruz.
+
+**Çağrı Kapsamı ve Öne Çıkan Detaylar:**
+- Ar-Ge, teknoloji geliştirme ve ticarileşme odaklı projeler desteklenmektedir.
+- Proje yazım, bütçe kurgusu ve ortak eşleştirme süreçlerinde **TARGET TTO uzman ekibi** birebir danışmanlık sağlamaktadır.
+- Başvuru takvimi ve teknik rehber dokümanlarına aşağıdaki bağlantı üzerinden ulaşabilirsiniz.
+
+Proje fikrinizi değerlendirmek ve başvuru sürecini birlikte planlamak için ofisimizle iletişime geçebilirsiniz.`,
+    ctaLabel: "Çağrı Detaylarını İncele",
+    ctaUrl: "https://target.gantep.edu.tr",
+    footerNote: "Proje Destek ve Üniversite-Sanayi İş Birliği Birimi · GAÜN TARGET TTO",
+    isBuiltin: true,
+  },
+  {
+    id: "tpl_etkinlik_daveti",
+    name: "Etkinlik, Eğitim & Çalıştay Daveti",
+    category: "etkinlik",
+    subject: "Davet: TARGET TTO Eğitim ve Bilgilendirme Programı",
+    preheader: "Etkinliğimizde sizi de aramızda görmekten memnuniyet duyarız.",
+    theme: "editorial",
+    eyebrow: "ETKİNLİK DAVETİ",
+    heading: "Bilgilendirme ve Kapasite Geliştirme Etkinliğimize Davetlisiniz",
+    body: `Sayın {{ad}},
+
+Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi tarafından düzenlenen kurumsal eğitim ve deneyim paylaşımı programımızda sizi de aramızda görmekten mutluluk duyarız.
+
+**Program Bilgileri:**
+- **Tarih & Saat:** [Tarih ve Saat Bilgisi]
+- **Yer:** Gaziantep Üniversitesi TARGET TTO Toplantı Salonu
+- **İçerik:** Uygulamalı süreç anlatımı, örnek vaka incelemeleri ve soru-cevap oturumu
+
+Katılım kontenjanla sınırlı olup kayıt formunu aşağıdaki bağlantıdan doldurmanızı rica ederiz.`,
+    ctaLabel: "Kayıt Formunu Doldur",
+    ctaUrl: "https://target.gantep.edu.tr",
+    footerNote: "Katılım ücretsizdir. Sorularınız için bu e-postayı yanıtlayabilirsiniz.",
+    isBuiltin: true,
+  },
+  {
+    id: "tpl_sanayi_isbirligi",
+    name: "Üniversite-Sanayi İş Birliği Mektubu",
+    category: "is_birligi",
+    subject: "Üniversite-Sanayi Ar-Ge ve Teknoloji Transferi İş Birliği — TARGET TTO",
+    preheader: "Kurumunuzun Ar-Ge ve inovasyon hedefleri için ortak çalışma olanakları.",
+    theme: "minimal",
+    eyebrow: "ÜNİVERSİTE – SANAYİ İŞ BİRLİĞİ",
+    heading: "Ar-Ge ve Teknoloji Geliştirme Süreçlerinizde Kurumsal Çözüm Ortağınız",
+    body: `Sayın {{ad}},
+
+**{{kurum}}** bünyesinde yürüttüğünüz Ar-Ge, ürün geliştirme ve yenilikçilik çalışmalarında Gaziantep Üniversitesi'nin akademik bilgi birikimi ile yanınızda yer almaktan memnuniyet duyarız.
+
+GAÜN TARGET Teknoloji Transfer Ofisi olarak sanayi paydaşlarımıza sunduğumuz başlıca hizmetler:
+- **Akademik Danışmanlık & Ortak Ar-Ge:** Teknik ihtiyaçlarınıza uygun uzman akademisyen eşleştirmesi
+- **TÜBİTAK & AB Fonları:** 1505, 1501, 1507 ve uluslararası hibe programları için proje geliştirme desteği
+- **Fikri ve Sınai Mülkiyet:** Patent araştırması, buluş tescili ve lisanslama süreç yönetimi
+
+Kurumunuzla yapılabilecek ortak çalışmaları değerlendirmek üzere uygun göreceğiniz bir tarihte bir araya gelmek isteriz.`,
+    ctaLabel: "Görüşme Talebi Oluştur",
+    ctaUrl: "https://target.gantep.edu.tr",
+    footerNote: "Gaziantep Üniversitesi TARGET Teknoloji Transfer Ofisi",
+    isBuiltin: true,
+  },
+  {
+    id: "tpl_aylik_bulten",
+    name: "Kurumsal Haber & Başarı Bülteni",
+    category: "bulten",
+    subject: "TARGET TTO Güncel Gelişmeler ve Ekosistem Bülteni",
+    preheader: "Teknoloji transferi, patent ve girişimcilik ekosistemimizden öne çıkanlar.",
+    theme: "editorial",
+    eyebrow: "KURUMSAL BÜLTEN",
+    heading: "Ekosistemimizden Öne Çıkan Gelişmeler ve Başarılar",
+    body: `Sayın {{ad}},
+
+Gaziantep Üniversitesi araştırma, inovasyon ve girişimcilik ekosisteminde son dönemde hayata geçirilen çalışmalarımızı ve güncel fırsatları bilgilerinize sunarız.
+
+**Öne Çıkan Başlıklar:**
+- **Yeni İş Birlikleri:** Bölgesel sanayi kuruluşlarımızla ortak Ar-Ge protokolleri imzalandı.
+- **Fikri Mülkiyet & Patent:** Araştırmacılarımızın yeni buluş başvuruları ve tescil süreçleri tamamlandı.
+- **Girişimcilik Programları:** Teknoloji tabanlı iş fikirlerine yönelik mentorluk ve hızlandırma başvuruları devam ediyor.
+
+Tüm duyuru ve faaliyetlerimize kurumsal web sitemiz üzerinden erişebilirsiniz.`,
+    ctaLabel: "Tüm Duyuruları Gör",
+    ctaUrl: "https://target.gantep.edu.tr",
+    footerNote: "GAÜN TARGET Teknoloji Transfer Ofisi Kurumsal İletişim Birimi",
+    isBuiltin: true,
+  },
+];

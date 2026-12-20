@@ -13,10 +13,12 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  Mail,
   Palette,
   Plus,
   RefreshCw,
   Save,
+  Send,
   Sparkles,
   Zap,
 } from "lucide-react";
@@ -25,6 +27,8 @@ import {
   getServiceMeta,
   type BufferChannelRecord,
   type BufferShareMode,
+  type SmtpPresetId,
+  type SmtpPublicStatus,
 } from "@/lib/types";
 
 interface ModelOption {
@@ -120,8 +124,26 @@ export function SettingsPanel() {
   // Corporate Voice
   const [organizationProfile, setOrganizationProfile] = useState("");
 
+  // Corporate Bulk Email / SMTP State
+  const [smtpConfigured, setSmtpConfigured] = useState(false);
+  const [smtpPreset, setSmtpPreset] =
+    useState<SmtpPresetId>("google_workspace");
+  const [smtpHost, setSmtpHost] = useState("smtp.gmail.com");
+  const [smtpPort, setSmtpPort] = useState("465");
+  const [smtpSecure, setSmtpSecure] = useState(true);
+  const [smtpUser, setSmtpUser] = useState("");
+  const [smtpPass, setSmtpPass] = useState("");
+  const [showSmtpPass, setShowSmtpPass] = useState(false);
+  const [maskedSmtpPass, setMaskedSmtpPass] = useState("");
+  const [smtpFromName, setSmtpFromName] = useState(
+    "GAÜN TARGET Teknoloji Transfer Ofisi"
+  );
+  const [smtpFromEmail, setSmtpFromEmail] = useState("");
+  const [smtpReplyTo, setSmtpReplyTo] = useState("");
+  const [smtpTestRecipient, setSmtpTestRecipient] = useState("");
+
   const [testingTarget, setTestingTarget] = useState<
-    "gemini" | "buffer" | null
+    "gemini" | "buffer" | "smtp" | "smtp_send_test" | null
   >(null);
   const [notice, setNotice] = useState<{
     type: "success" | "error";
@@ -176,6 +198,29 @@ export function SettingsPanel() {
       setCanvaUserName(canva.userName || null);
       setCanvaRedirectUri(canva.redirectUri || "");
       setCanvaReturnUrl(canva.returnUrl || "");
+    }
+    const smtp = data.smtp as SmtpPublicStatus | undefined;
+    if (smtp) {
+      setSmtpConfigured(Boolean(smtp.configured));
+      setSmtpPreset(smtp.preset || "google_workspace");
+      setSmtpHost(
+        smtp.host ||
+          (smtp.preset === "microsoft_365"
+            ? "smtp.office365.com"
+            : smtp.preset === "google_workspace"
+              ? "smtp.gmail.com"
+              : "")
+      );
+      setSmtpPort(String(smtp.port || 465));
+      setSmtpSecure(Boolean(smtp.secure));
+      setSmtpUser(smtp.user || "");
+      setMaskedSmtpPass(smtp.maskedPass || "");
+      setSmtpFromName(
+        smtp.fromName || "GAÜN TARGET Teknoloji Transfer Ofisi"
+      );
+      setSmtpFromEmail(smtp.fromEmail || "");
+      setSmtpReplyTo(smtp.replyTo || "");
+      setSmtpTestRecipient((prev) => prev || smtp.user || smtp.fromEmail || "");
     }
     if (typeof data.organizationProfile === "string") {
       setOrganizationProfile(data.organizationProfile);
@@ -279,7 +324,20 @@ export function SettingsPanel() {
         bufferShareMode,
         disabledChannelIds,
         organizationProfile,
+        smtpPreset,
+        smtpHost: smtpHost.trim(),
+        smtpPort: Number(smtpPort) || 587,
+        smtpSecure,
+        smtpUser: smtpUser.trim(),
+        smtpFromName: smtpFromName.trim(),
+        smtpFromEmail: smtpFromEmail.trim() || smtpUser.trim(),
+        smtpReplyTo: smtpReplyTo.trim(),
       };
+
+      const enteredSmtpPass = smtpPass.trim();
+      if (enteredSmtpPass) {
+        payload.smtpPass = enteredSmtpPass;
+      }
 
       const enteredGeminiKey = geminiApiKey.trim();
       if (enteredGeminiKey) {
@@ -316,6 +374,7 @@ export function SettingsPanel() {
       setBufferApiKey("");
       setCanvaClientId("");
       setCanvaClientSecret("");
+      setSmtpPass("");
 
       if (enteredGeminiKey) {
         await loadLiveModels();
@@ -332,6 +391,64 @@ export function SettingsPanel() {
       });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const applySmtpPreset = (preset: SmtpPresetId) => {
+    setSmtpPreset(preset);
+    if (preset === "google_workspace") {
+      setSmtpHost("smtp.gmail.com");
+      setSmtpPort("465");
+      setSmtpSecure(true);
+    } else if (preset === "microsoft_365") {
+      setSmtpHost("smtp.office365.com");
+      setSmtpPort("587");
+      setSmtpSecure(false);
+    } else {
+      if (
+        smtpHost === "smtp.gmail.com" ||
+        smtpHost === "smtp.office365.com"
+      ) {
+        setSmtpHost("");
+      }
+      setSmtpPort("587");
+      setSmtpSecure(false);
+    }
+  };
+
+  const handleSmtpTest = async (mode: "smtp" | "smtp_send_test") => {
+    setTestingTarget(mode);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/integrations/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target: mode,
+          smtpPreset,
+          smtpHost: smtpHost.trim(),
+          smtpPort: Number(smtpPort) || 587,
+          smtpSecure,
+          smtpUser: smtpUser.trim(),
+          smtpPass: smtpPass.trim() || undefined,
+          smtpFromName: smtpFromName.trim(),
+          smtpFromEmail: smtpFromEmail.trim() || smtpUser.trim(),
+          smtpReplyTo: smtpReplyTo.trim(),
+          testEmail: smtpTestRecipient.trim() || smtpUser.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "E-posta testi başarısız oldu.");
+      }
+      setNotice({ type: "success", text: data.message });
+    } catch (err) {
+      setNotice({
+        type: "error",
+        text: err instanceof Error ? err.message : "SMTP test hatası.",
+      });
+    } finally {
+      setTestingTarget(null);
     }
   };
 
@@ -1014,7 +1131,320 @@ export function SettingsPanel() {
         </div>
       </section>
 
-      {/* 4. Corporate Voice Profile */}
+      {/* 4. Corporate Bulk Email / SMTP Settings */}
+      <section
+        id="smtp-settings"
+        className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#14284B]/8 text-[#14284B]">
+              <Mail className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-sm sm:text-base font-semibold text-slate-900">
+                Kurumsal E-Posta &amp; Toplu Mailing (SMTP)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Google Workspace, Microsoft 365 / Outlook veya üniversite /
+                kurumsal SMTP hesabınızı bağlayarak toplu bülten ve duyuru
+                gönderin.
+              </p>
+            </div>
+          </div>
+
+          {smtpConfigured ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                Aktif ({smtpFromEmail || smtpUser} · {smtpHost}:{smtpPort})
+              </span>
+            </span>
+          ) : (
+            <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full font-medium">
+              Kurulum Bekliyor
+            </span>
+          )}
+        </div>
+
+        {/* Provider Quick Presets */}
+        <div className="space-y-2">
+          <span className="block text-xs font-medium text-slate-700">
+            E-Posta Altyapısı Seçimi
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {[
+              {
+                id: "google_workspace" as SmtpPresetId,
+                title: "Google Workspace / Gmail",
+                sub: "smtp.gmail.com · Port 465 (SSL)",
+              },
+              {
+                id: "microsoft_365" as SmtpPresetId,
+                title: "Microsoft 365 / Outlook",
+                sub: "smtp.office365.com · Port 587 (STARTTLS)",
+              },
+              {
+                id: "custom_smtp" as SmtpPresetId,
+                title: "Üniversite / Özel Kurumsal SMTP",
+                sub: "mail.gantep.edu.tr, Yandex, Zoho, Exchange vb.",
+              },
+            ].map((item) => {
+              const active = smtpPreset === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => applySmtpPreset(item.id)}
+                  className={`text-left rounded-xl border p-3 transition-all cursor-pointer ${
+                    active
+                      ? "border-[#14284B] bg-[#14284B]/[0.04] ring-1 ring-[#14284B]"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <p className="text-xs font-semibold text-slate-900">
+                    {item.title}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {item.sub}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+            {smtpPreset === "google_workspace"
+              ? "İpucu: Google Workspace / Gmail hesaplarında normal giriş şifresi yerine Google Hesabım → Güvenlik → 2 Adımlı Doğrulama → Uygulama Şifreleri bölümünden oluşturacağınız 16 haneli Uygulama Şifresini girin."
+              : smtpPreset === "microsoft_365"
+                ? "İpucu: Microsoft 365 kurumsal hesaplarda yönetici panelinden hesap için 'Authenticated SMTP' açık olmalıdır. İki aşamalı doğrulama (MFA) aktifse Uygulama Parolası kullanın."
+                : "İpucu: Üniversite veya kurumsal bilgi işlem biriminizden aldığınız giden posta sunucusu (SMTP Host), port (genellikle 587 veya 465) ve kurumsal hesap bilgilerinizi girin."}
+          </p>
+        </div>
+
+        {/* Host, Port, SSL */}
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+          <div className="sm:col-span-6">
+            <label
+              htmlFor={`${baseId}-smtp-host`}
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              SMTP Sunucu Adresi (Host)
+            </label>
+            <input
+              id={`${baseId}-smtp-host`}
+              type="text"
+              value={smtpHost}
+              onChange={(e) => setSmtpHost(e.target.value)}
+              placeholder="Örn: mail.gantep.edu.tr veya smtp.gmail.com"
+              autoComplete="off"
+              spellCheck={false}
+              className="w-full min-h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs focus:border-[#14284B]"
+            />
+          </div>
+
+          <div className="sm:col-span-3">
+            <label
+              htmlFor={`${baseId}-smtp-port`}
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Port
+            </label>
+            <input
+              id={`${baseId}-smtp-port`}
+              type="number"
+              min={1}
+              max={65535}
+              value={smtpPort}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSmtpPort(val);
+                if (val === "465") setSmtpSecure(true);
+                if (val === "587" || val === "25") setSmtpSecure(false);
+              }}
+              placeholder="587"
+              className="w-full min-h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 shadow-2xs focus:border-[#14284B]"
+            />
+          </div>
+
+          <div className="sm:col-span-3 flex items-end">
+            <label className="w-full min-h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 flex items-center gap-2.5 text-xs font-medium text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={smtpSecure}
+                onChange={(e) => setSmtpSecure(e.target.checked)}
+                className="accent-[#14284B] w-4 h-4 rounded cursor-pointer"
+              />
+              <span>SSL / TLS (Port 465)</span>
+            </label>
+          </div>
+        </div>
+
+        {/* Auth Credentials */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor={`${baseId}-smtp-user`}
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              SMTP Kullanıcı Adı / Kurumsal E-Posta
+            </label>
+            <input
+              id={`${baseId}-smtp-user`}
+              type="text"
+              value={smtpUser}
+              onChange={(e) => setSmtpUser(e.target.value)}
+              placeholder="Örn: target@gantep.edu.tr"
+              autoComplete="off"
+              spellCheck={false}
+              className="w-full min-h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs focus:border-[#14284B]"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${baseId}-smtp-pass`}
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Şifre / Uygulama Şifresi{" "}
+              {maskedSmtpPass && (
+                <span className="text-slate-400 font-normal">
+                  ({maskedSmtpPass})
+                </span>
+              )}
+            </label>
+            <div className="relative flex items-center">
+              <input
+                id={`${baseId}-smtp-pass`}
+                type={showSmtpPass ? "text" : "password"}
+                value={smtpPass}
+                onChange={(e) => setSmtpPass(e.target.value)}
+                autoComplete="new-password"
+                spellCheck={false}
+                placeholder={
+                  maskedSmtpPass
+                    ? "Kayıtlı şifreyi güncellemek için yeni şifre girin..."
+                    : "E-posta şifresi veya 16 haneli uygulama şifresi..."
+                }
+                className="w-full min-h-10 rounded-xl border border-slate-200 bg-white pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs focus:border-[#14284B]"
+              />
+              <button
+                type="button"
+                aria-pressed={showSmtpPass}
+                aria-label={showSmtpPass ? "Şifreyi gizle" : "Şifreyi göster"}
+                onClick={() => setShowSmtpPass((s) => !s)}
+                className="absolute right-2.5 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+              >
+                {showSmtpPass ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Sender Identity */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label
+              htmlFor={`${baseId}-smtp-from-name`}
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Gönderici Görünür Adı
+            </label>
+            <input
+              id={`${baseId}-smtp-from-name`}
+              type="text"
+              value={smtpFromName}
+              onChange={(e) => setSmtpFromName(e.target.value)}
+              placeholder="GAÜN TARGET Teknoloji Transfer Ofisi"
+              className="w-full min-h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs focus:border-[#14284B]"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${baseId}-smtp-from-email`}
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Gönderici E-Posta Adresi (Boşsa Kullanıcı Adı)
+            </label>
+            <input
+              id={`${baseId}-smtp-from-email`}
+              type="email"
+              value={smtpFromEmail}
+              onChange={(e) => setSmtpFromEmail(e.target.value)}
+              placeholder={smtpUser || "target@gantep.edu.tr"}
+              className="w-full min-h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs focus:border-[#14284B]"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${baseId}-smtp-reply`}
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Yanıt Adresi / Reply-To (Opsiyonel)
+            </label>
+            <input
+              id={`${baseId}-smtp-reply`}
+              type="email"
+              value={smtpReplyTo}
+              onChange={(e) => setSmtpReplyTo(e.target.value)}
+              placeholder="iletisim@target.gantep.edu.tr"
+              className="w-full min-h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs focus:border-[#14284B]"
+            />
+          </div>
+        </div>
+
+        {/* Test Connection & Send Test Mail */}
+        <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <button
+            type="button"
+            disabled={testingTarget !== null}
+            onClick={() => handleSmtpTest("smtp")}
+            className="inline-flex items-center justify-center gap-1.5 min-h-10 px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-800 cursor-pointer"
+          >
+            {testingTarget === "smtp" ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>SMTP Bağlantısını Doğrula</span>
+          </button>
+
+          <div className="flex items-center gap-2 flex-1 sm:max-w-md">
+            <input
+              type="email"
+              value={smtpTestRecipient}
+              onChange={(e) => setSmtpTestRecipient(e.target.value)}
+              aria-label="Test e-postası alıcı adresi"
+              placeholder="Test alıcı e-postası..."
+              className="flex-1 min-w-0 min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400"
+            />
+            <button
+              type="button"
+              disabled={testingTarget !== null}
+              onClick={() => handleSmtpTest("smtp_send_test")}
+              className="inline-flex items-center justify-center gap-1.5 min-h-10 px-3.5 rounded-xl bg-[#14284B]/10 hover:bg-[#14284B]/15 text-[#14284B] text-xs font-semibold shrink-0 cursor-pointer"
+            >
+              {testingTarget === "smtp_send_test" ? (
+                <Loader2
+                  className="w-3.5 h-3.5 animate-spin"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Send className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>Test Maili Gönder</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Corporate Voice Profile */}
       <section className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#14284B]/8 text-[#14284B]">

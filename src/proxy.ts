@@ -9,6 +9,7 @@ const PUBLIC_PATHS = new Set([
   "/api/auth/session",
   "/api/canva/callback",
   "/api/canva/return",
+  "/api/mail/unsubscribe",
 ]);
 
 function isPublicRequest(request: NextRequest): boolean {

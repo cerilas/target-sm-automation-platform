@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CheckCircle2, LogOut, PenSquare, SlidersHorizontal } from "lucide-react";
+import {
+  CheckCircle2,
+  LogOut,
+  Mail,
+  PenSquare,
+  SlidersHorizontal,
+} from "lucide-react";
 
 export function TopNav() {
   const pathname = usePathname();
@@ -63,6 +69,12 @@ export function TopNav() {
       icon: CheckCircle2,
       active: pathname.startsWith("/posts"),
       badge: pendingCount > 0 ? pendingCount : undefined,
+    },
+    {
+      href: "/mailing",
+      label: "Toplu E-Posta",
+      icon: Mail,
+      active: pathname.startsWith("/mailing"),
     },
   ];
 
@@ -140,7 +152,7 @@ export function TopNav() {
         aria-label="Mobil alt menü"
         className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.06)]"
       >
-        <ul className="grid grid-cols-3 h-15">
+        <ul className="grid grid-cols-4 h-15">
           {[
             {
               href: "/",
@@ -154,6 +166,12 @@ export function TopNav() {
               icon: CheckCircle2,
               active: pathname.startsWith("/posts"),
               badge: pendingCount > 0 ? pendingCount : undefined,
+            },
+            {
+              href: "/mailing",
+              label: "E-Posta",
+              icon: Mail,
+              active: pathname.startsWith("/mailing"),
             },
             {
               href: "/settings",

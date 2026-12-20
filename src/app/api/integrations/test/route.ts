@@ -1,7 +1,9 @@
 import { GoogleGenAI } from "@google/genai";
 import { fetchLiveBufferChannels } from "@/lib/buffer";
+import { resolveCanvaAppOrigin } from "@/lib/canva";
+import { sendTestCorporateEmail, verifySmtpConnection } from "@/lib/mailer";
 import { getEffectiveGeminiKey, getSettingValue } from "@/lib/settings";
-import { getServiceMeta } from "@/lib/types";
+import { getServiceMeta, type SmtpPresetId } from "@/lib/types";
 
 export async function POST(request: Request) {
   try {
@@ -64,6 +66,55 @@ export async function POST(request: Request) {
         ok: true,
         channels: state.channels,
         message: `Bağlantı doğrulandı (${state.channels.length} hesap aktif: ${summary}).`,
+      });
+    }
+
+    if (target === "smtp" || target === "smtp_send_test") {
+      const smtpOverrides = {
+        preset: (body.smtpPreset as SmtpPresetId) || undefined,
+        host:
+          typeof body.smtpHost === "string" ? body.smtpHost.trim() : undefined,
+        port: body.smtpPort !== undefined ? Number(body.smtpPort) : undefined,
+        secure:
+          typeof body.smtpSecure === "boolean" ? body.smtpSecure : undefined,
+        user:
+          typeof body.smtpUser === "string" ? body.smtpUser.trim() : undefined,
+        pass:
+          typeof body.smtpPass === "string" && body.smtpPass.trim()
+            ? body.smtpPass.trim()
+            : undefined,
+        fromName:
+          typeof body.smtpFromName === "string"
+            ? body.smtpFromName.trim()
+            : undefined,
+        fromEmail:
+          typeof body.smtpFromEmail === "string"
+            ? body.smtpFromEmail.trim()
+            : undefined,
+        replyTo:
+          typeof body.smtpReplyTo === "string"
+            ? body.smtpReplyTo.trim()
+            : undefined,
+      };
+
+      if (target === "smtp") {
+        const result = await verifySmtpConnection(smtpOverrides);
+        return Response.json({
+          ok: true,
+          message: result.message,
+        });
+      }
+
+      const testEmail = String(body.testEmail || "").trim();
+      const sent = await sendTestCorporateEmail({
+        toEmail: testEmail,
+        appOrigin: resolveCanvaAppOrigin(request),
+        smtpOverrides,
+      });
+
+      return Response.json({
+        ok: true,
+        message: `Test e-postası başarıyla gönderildi: ${sent.toEmail}`,
       });
     }
 

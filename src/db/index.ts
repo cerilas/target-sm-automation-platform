@@ -7,6 +7,7 @@ import { drizzle as drizzlePglite, type PgliteDatabase } from "drizzle-orm/pglit
 import { count } from "drizzle-orm";
 import * as schema from "./schema";
 import {
+  DEFAULT_MAIL_TEMPLATES,
   DEFAULT_ORG_PROFILE,
   DEFAULT_POST_TYPES,
   DEFAULT_SOCIAL_ACCOUNTS,
@@ -97,6 +98,63 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS media_options JSONB;
+
+CREATE TABLE IF NOT EXISTS mail_contacts (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  full_name TEXT NOT NULL DEFAULT '',
+  organization TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+  subscribed BOOLEAN NOT NULL DEFAULT TRUE,
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS mail_templates (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'duyuru',
+  subject TEXT NOT NULL,
+  preheader TEXT NOT NULL DEFAULT '',
+  theme TEXT NOT NULL DEFAULT 'editorial',
+  eyebrow TEXT NOT NULL DEFAULT '',
+  heading TEXT NOT NULL,
+  body TEXT NOT NULL,
+  cta_label TEXT NOT NULL DEFAULT '',
+  cta_url TEXT NOT NULL DEFAULT '',
+  footer_note TEXT NOT NULL DEFAULT '',
+  is_builtin BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS mail_campaigns (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  preheader TEXT NOT NULL DEFAULT '',
+  theme TEXT NOT NULL DEFAULT 'editorial',
+  eyebrow TEXT NOT NULL DEFAULT '',
+  heading TEXT NOT NULL,
+  body TEXT NOT NULL,
+  cta_label TEXT NOT NULL DEFAULT '',
+  cta_url TEXT NOT NULL DEFAULT '',
+  footer_note TEXT NOT NULL DEFAULT '',
+  selection_mode TEXT NOT NULL DEFAULT 'tags',
+  target_tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+  target_contact_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+  extra_emails JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status TEXT NOT NULL DEFAULT 'draft',
+  total_recipients INTEGER NOT NULL DEFAULT 0,
+  sent_count INTEGER NOT NULL DEFAULT 0,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  delivery_logs JSONB NOT NULL DEFAULT '[]'::jsonb,
+  sent_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 `;
 
 async function seedDefaults(db: AppDatabase) {
@@ -158,6 +216,17 @@ async function seedDefaults(db: AppDatabase) {
           "scrypt$9f4b2c71e8a34d50b6c17e29a4f83d12$4be8da7f4ec80c4b6f02e9e067e51937427c6429b01aba0bbb87cb7d0837658320ee54586c90100fce3dc6ba5e9c4bca650ee2b52652c9f6bc2eb1cf6ea98ffa",
         active: true,
       })
+      .onConflictDoNothing();
+  }
+
+  const [{ value: templateCount }] = await db
+    .select({ value: count() })
+    .from(schema.mailTemplates);
+
+  if (templateCount === 0) {
+    await db
+      .insert(schema.mailTemplates)
+      .values(DEFAULT_MAIL_TEMPLATES)
       .onConflictDoNothing();
   }
 }

@@ -67,6 +67,7 @@ export async function getPublicSettingsPayload(origin?: string) {
     getCanvaCallbackUri,
     getCanvaReturnUri,
   } = await import("@/lib/canva");
+  const { getPublicSmtpStatus } = await import("@/lib/mailer");
 
   const db = await getDb();
   const allRows = await db.select().from(appSettings);
@@ -76,6 +77,7 @@ export async function getPublicSettingsPayload(origin?: string) {
   const bufferKeyInfo = await getEffectiveBufferKey();
   const bufferLive = await fetchLiveBufferChannels(bufferKeyInfo.apiKey);
   const canvaCreds = await getEffectiveCanvaCredentials();
+  const smtpStatus = await getPublicSmtpStatus();
 
   const resolvedOrigin =
     origin?.trim() ||
@@ -122,6 +124,7 @@ export async function getPublicSettingsPayload(origin?: string) {
       redirectUri: getCanvaCallbackUri(resolvedOrigin),
       returnUrl: getCanvaReturnUri(resolvedOrigin),
     },
+    smtp: smtpStatus,
     organizationProfile:
       map.get("organization_profile") || DEFAULT_ORG_PROFILE,
     database: getDatabaseMode(),

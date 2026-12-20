@@ -121,3 +121,59 @@ textarea:user-invalid,
 select:user-invalid {
   border-color: #dc2626;
 }
+
+/* Responsive container-query data table per Modern Web Guidance */
+.resp-table-region {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 72vh);
+  container-type: inline-size;
+}
+
+.resp-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.resp-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+@container (width < 620px) {
+  .resp-table,
+  .resp-table thead,
+  .resp-table tbody,
+  .resp-table tr,
+  .resp-table th,
+  .resp-table td {
+    display: block;
+  }
+
+  .resp-table thead {
+    display: none;
+  }
+
+  .resp-table tbody tr {
+    margin-block-end: 0.75rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.875rem;
+    background: #ffffff;
+    padding: 0.75rem 0.875rem;
+  }
+
+  .resp-table tbody th,
+  .resp-table tbody td {
+    padding: 0.3rem 0 !important;
+    border: 0 !important;
+  }
+
+  .resp-table tbody td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    font-size: 0.75rem;
+    color: #64748b;
+  }
+}

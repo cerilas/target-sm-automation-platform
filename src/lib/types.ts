@@ -357,3 +357,114 @@ export const GAZIANTEP_PRESET_LOCATIONS = [
     lng: "37.3458",
   },
 ];
+
+// ============================================================================
+// Corporate Bulk Mailing Module Types
+// ============================================================================
+
+export type SmtpPresetId =
+  | "google_workspace"
+  | "microsoft_365"
+  | "custom_smtp";
+
+export type MailDesignTheme = "editorial" | "navy_header" | "minimal";
+
+export type MailCampaignStatus =
+  | "draft"
+  | "sending"
+  | "sent"
+  | "partial"
+  | "failed";
+
+export type MailSelectionMode = "all" | "tags" | "manual";
+
+export interface SmtpPublicStatus {
+  configured: boolean;
+  source: "database" | "env" | "none";
+  preset: SmtpPresetId;
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  maskedPass: string;
+  fromName: string;
+  fromEmail: string;
+  replyTo: string;
+}
+
+export interface MailContactRecord {
+  id: string;
+  email: string;
+  fullName: string;
+  organization: string;
+  title: string;
+  tags: string[];
+  subscribed: boolean;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MailTemplateRecord {
+  id: string;
+  name: string;
+  category: string;
+  subject: string;
+  preheader: string;
+  theme: MailDesignTheme;
+  eyebrow: string;
+  heading: string;
+  body: string;
+  ctaLabel: string;
+  ctaUrl: string;
+  footerNote: string;
+  isBuiltin: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MailRecipientLog {
+  contactId?: string;
+  email: string;
+  fullName?: string;
+  status: "sent" | "failed";
+  messageId?: string;
+  error?: string;
+  sentAt: string;
+}
+
+export interface MailCampaignRecord {
+  id: string;
+  name: string;
+  subject: string;
+  preheader: string;
+  theme: MailDesignTheme;
+  eyebrow: string;
+  heading: string;
+  body: string;
+  ctaLabel: string;
+  ctaUrl: string;
+  footerNote: string;
+  selectionMode: MailSelectionMode;
+  targetTags: string[];
+  targetContactIds: string[];
+  extraEmails: string[];
+  status: MailCampaignStatus;
+  totalRecipients: number;
+  sentCount: number;
+  failedCount: number;
+  deliveryLogs: MailRecipientLog[];
+  sentAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const DEFAULT_MAIL_SEGMENTS = [
+  "Akademisyenler",
+  "Sanayi Paydaşları",
+  "Teknopark Firmaları",
+  "Girişimciler",
+  "Öğrenciler",
+  "Protokol & Kurumlar",
+] as const;
+
